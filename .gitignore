@@ -1,0 +1,19 @@
+node_modules
+dist
+out
+.DS_Store
+.eslintcache
+*.log*
+
+# Local data and secrets
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+
+# Real bank statements and test data with personal info
+samples/
+*.xlsx
+*.xls
+*.csv
