@@ -3,6 +3,8 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { openDb, getUserVersion } from '../core/db'
+import { seedDemoData } from '../core/seed'
+import { runDetection } from '../core/detect/run'
 
 function createWindow(): void {
   // Create the browser window.
@@ -40,9 +42,27 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
-
-  const db = openDb(join(app.getPath('userData'), 'finance.db'))
+  const demo = process.env.SEED_DEMO === '1'
+  const db = openDb(join(app.getPath('userData'), demo ? 'finance-demo.db' : 'finance.db'))
   console.log('DB ready, schema version:', getUserVersion(db))
+
+  if (demo) {
+    const row = db.prepare('SELECT COUNT(*) AS n FROM transactions').get() as { n: number }
+    if (row.n === 0) {
+      const planted = seedDemoData(db)
+      console.log(`Seeded demo data with ${planted.length} planted anomalies`)
+    }
+    console.log(`Detection created ${runDetection(db)} new alerts`)
+    console.table(
+      db
+        .prepare(
+          `SELECT t.txn_date AS date, a.rule, a.severity, a.reason
+           FROM alerts a JOIN transactions t ON t.id = a.transaction_id
+           ORDER BY t.txn_date`
+        )
+        .all()
+    )
+  }
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
