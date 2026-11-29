@@ -17,3 +17,6 @@ samples/
 *.xlsx
 *.xls
 *.csv
+
+!fixtures/
+!fixtures/*.xlsx

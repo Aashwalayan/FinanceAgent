@@ -1,3 +1,4 @@
+import type { Narration } from './banks/types'
 import type { Db } from './db'
 
 export interface ParsedNarration {
@@ -46,6 +47,7 @@ function detectMode(upper: string): ParsedNarration['mode'] {
   return 'other'
 }
 
+// Generic, bank-agnostic guess. Bank-specific parsing lives in ./banks.
 export function parseNarration(description: string): ParsedNarration {
   const vpaMatch = VPA_RE.exec(description)
   const vpa = vpaMatch ? vpaMatch[0].toLowerCase() : null
@@ -65,13 +67,40 @@ export function normalizeName(name: string): string {
     .trim()
 }
 
-// Finds the counterparty for a transaction narration, or creates it.
-// Match order: UPI ID first, then normalized name. A known name that shows
-// up with a new UPI ID stays the same counterparty and gains a new
-// identifier, which is exactly what the "changed identifier" rule looks for.
-export function resolveCounterparty(db: Db, description: string, date: string): number | null {
-  const p = parseNarration(description)
-  const nameKey = p.name ? normalizeName(p.name) : null
+// Names cut off by the bank are stored as 'name_prefix' so they can be
+// matched to the full name later. Prefixes shorter than this are too
+// ambiguous to merge on.
+const MIN_PREFIX = 10
+
+function findByNamePrefix(db: Db, key: string, truncated: boolean): number | null {
+  const rows = db
+    .prepare(
+      "SELECT counterparty_id AS id, kind, value FROM counterparty_identifiers WHERE kind IN ('name_variant', 'name_prefix')"
+    )
+    .all() as unknown as { id: number; kind: string; value: string }[]
+
+  const hits = new Set<number>()
+  for (const r of rows) {
+    if (Math.min(r.value.length, key.length) < MIN_PREFIX) continue
+    if (truncated) {
+      // This name is cut off: it may be the start of a longer known name,
+      // or overlap with another cut-off version of the same name.
+      if (r.value.startsWith(key) || (r.kind === 'name_prefix' && key.startsWith(r.value))) {
+        hits.add(r.id)
+      }
+    } else if (r.kind === 'name_prefix' && key.startsWith(r.value)) {
+      // This name is complete: it may continue a known cut-off name.
+      hits.add(r.id)
+    }
+  }
+  // Only merge when exactly one counterparty fits. Ambiguous cases stay separate.
+  return hits.size === 1 ? [...hits][0] : null
+}
+
+// Finds the counterparty for a parsed narration, or creates it.
+// Match order: UPI ID, exact name, then prefix matching for cut-off names.
+export function resolveCounterpartyParsed(db: Db, p: Narration, date: string): number | null {
+  const nameKey = p.name ? normalizeName(p.name) : ''
   if (!p.vpa && !nameKey) return null
 
   const findId = (kind: string, value: string): number | null => {
@@ -83,8 +112,13 @@ export function resolveCounterparty(db: Db, description: string, date: string): 
     return row ? row.id : null
   }
 
-  let id = p.vpa ? findId('upi_vpa', p.vpa) : null
-  if (id === null && nameKey) id = findId('name_variant', nameKey)
+  let id: number | null = p.vpa ? findId('upi_vpa', p.vpa) : null
+  if (id === null && nameKey) {
+    id =
+      findId('name_variant', nameKey) ??
+      findId('name_prefix', nameKey) ??
+      findByNamePrefix(db, nameKey, p.truncated)
+  }
 
   if (id === null) {
     const res = db
@@ -98,13 +132,25 @@ export function resolveCounterparty(db: Db, description: string, date: string): 
            last_seen = MAX(COALESCE(last_seen, ?), ?)
        WHERE id = ?`
     ).run(date, date, date, date, id)
+    // A complete name replaces a shorter, cut-off display name
+    if (p.name && !p.truncated) {
+      db.prepare(
+        'UPDATE counterparties SET display_name = ? WHERE id = ? AND length(display_name) < ?'
+      ).run(p.name, id, p.name.length)
+    }
   }
 
   const addIdentifier = db.prepare(
     'INSERT OR IGNORE INTO counterparty_identifiers (counterparty_id, kind, value, first_seen) VALUES (?, ?, ?, ?)'
   )
   if (p.vpa) addIdentifier.run(id, 'upi_vpa', p.vpa, date)
-  if (nameKey) addIdentifier.run(id, 'name_variant', nameKey, date)
+  if (nameKey) addIdentifier.run(id, p.truncated ? 'name_prefix' : 'name_variant', nameKey, date)
 
   return id
+}
+
+// Bank-agnostic version, kept for the demo data and simple callers.
+export function resolveCounterparty(db: Db, description: string, date: string): number | null {
+  const p = parseNarration(description)
+  return resolveCounterpartyParsed(db, { ...p, ref: null, truncated: false }, date)
 }

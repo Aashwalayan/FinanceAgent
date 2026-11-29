@@ -77,3 +77,35 @@ describe('detectAnomalies', () => {
     expect(detectAnomalies([...steady(1, 3), tx('2026-11-24', 60000, 9, 'z@bank')])).toEqual([])
   })
 })
+
+describe('payments where the statement does not show the payee', () => {
+  // Twelve ordinary payments of about ₹7,000 spread over the year, no payee known
+  const usual = [7000, 7100, 6900, 7050, 6950, 7200, 6800, 7150, 6850, 7020, 6980, 7080].map(
+    (r, i) => tx(`2026-${String(i + 1).padStart(2, '0')}-15`, r, null)
+  )
+
+  it('flags a payment far above the usual', () => {
+    const alerts = detectAnomalies([...usual, tx('2026-12-20', 60000, null)])
+    expect(names(alerts)).toEqual(['large_payment'])
+    expect(alerts[0].severity).toBe('high')
+  })
+
+  it('does not flag an ordinary payment', () => {
+    expect(detectAnomalies([...usual, tx('2026-12-20', 7300, null)])).toEqual([])
+  })
+
+  it('flags the same amount paid twice within the window', () => {
+    const alerts = detectAnomalies([tx('2026-10-14', 6200, null), tx('2026-10-15', 6200, null)])
+    expect(names(alerts)).toEqual(['possible_duplicate'])
+  })
+
+  it('does not flag the same amount a week apart', () => {
+    expect(detectAnomalies([tx('2026-10-07', 6200, null), tx('2026-10-14', 6200, null)])).toEqual(
+      []
+    )
+  })
+
+  it('ignores small payments', () => {
+    expect(detectAnomalies([tx('2026-10-14', 90, null), tx('2026-10-15', 90, null)])).toEqual([])
+  })
+})

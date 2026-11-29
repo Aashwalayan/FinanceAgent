@@ -16,24 +16,31 @@ function daysBetween(a: string, b: string): number {
 // Pure function: transactions in, alert drafts out. Each transaction is
 // judged only against what came before it, so results don't change as
 // new data arrives later.
+//
+// Payments to a known payee are judged against that payee's history.
+// Payments where the statement doesn't show the payee (common for UPI
+// debits at some banks) are judged against the business as a whole.
 export function detectAnomalies(
   input: TxnRecord[],
   options: Partial<DetectOptions> = {}
 ): AlertDraft[] {
   const opt: DetectOptions = { ...DEFAULT_OPTIONS, ...options }
-  const txns = [...input].sort((a, b) =>
-    a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id
-  )
+  const txns = [...input].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id))
 
   const parties = new Map<number, PartyHistory>()
   const allDebits: number[] = []
+  const recentUnattributed: { date: string; amount: number }[] = []
   const alerts: AlertDraft[] = []
 
   for (const t of txns) {
     const hist = t.counterpartyId !== null ? parties.get(t.counterpartyId) : undefined
     const name = t.counterpartyName ?? 'this payee'
 
-    if (t.direction === 'debit' && t.counterpartyId !== null && t.amountPaise >= opt.minAmountPaise) {
+    if (
+      t.direction === 'debit' &&
+      t.counterpartyId !== null &&
+      t.amountPaise >= opt.minAmountPaise
+    ) {
       // 1. Amount far above what this payee usually gets
       if (hist && hist.debits.length >= opt.minHistoryForAmount) {
         const med = median(hist.debits)
@@ -100,6 +107,45 @@ export function detectAnomalies(
       }
     }
 
+    // Payments where the statement doesn't show who was paid
+    if (
+      t.direction === 'debit' &&
+      t.counterpartyId === null &&
+      t.amountPaise >= opt.minAmountPaise
+    ) {
+      // 5. Large compared with everything else the business pays
+      if (allDebits.length >= opt.minHistoryForNewPayee) {
+        const overall = median(allDebits)
+        if (
+          overall > 0 &&
+          t.amountPaise >= Math.max(opt.minAmountPaise, overall * opt.unattributedRatio)
+        ) {
+          const ratio = t.amountPaise / overall
+          alerts.push({
+            transactionId: t.id,
+            rule: 'large_payment',
+            severity: ratio >= 8 ? 'high' : 'medium',
+            reason: `Payment of ${formatPaise(t.amountPaise)} is ${ratio.toFixed(1)}x your typical payment of ${formatPaise(overall)}. The statement doesn't show who it went to.`,
+            evidence: { overallMedianPaise: overall, ratio }
+          })
+        }
+      }
+
+      // 6. Same amount paid twice within a few days
+      const dup = recentUnattributed.find(
+        (r) => r.amount === t.amountPaise && daysBetween(r.date, t.date) <= opt.duplicateWindowDays
+      )
+      if (dup) {
+        alerts.push({
+          transactionId: t.id,
+          rule: 'possible_duplicate',
+          severity: 'medium',
+          reason: `${formatPaise(t.amountPaise)} was also paid on ${dup.date}. The statement doesn't show the payee, so check whether this was paid twice.`,
+          evidence: { previousDate: dup.date }
+        })
+      }
+    }
+
     // Update history after judging, so a transaction never counts against itself
     if (t.counterpartyId !== null) {
       const h: PartyHistory = hist ?? {
@@ -115,6 +161,8 @@ export function detectAnomalies(
         h.debits.push(t.amountPaise)
         h.recent.push({ date: t.date, amount: t.amountPaise })
       }
+    } else if (t.direction === 'debit') {
+      recentUnattributed.push({ date: t.date, amount: t.amountPaise })
     }
     if (t.direction === 'debit') allDebits.push(t.amountPaise)
   }

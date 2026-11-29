@@ -24,6 +24,7 @@ export interface DetectOptions {
   minHistoryForAmount: number // earlier payments needed before judging an amount
   minHistoryForNewPayee: number // overall debits needed before judging new payees
   amountRatio: number // "unusual" means at least this multiple of the median
+  unattributedRatio: number // same, for payments where the payee is unknown
   duplicateWindowDays: number
 }
 
@@ -32,5 +33,6 @@ export const DEFAULT_OPTIONS: DetectOptions = {
   minHistoryForAmount: 4,
   minHistoryForNewPayee: 10,
   amountRatio: 3,
+  unattributedRatio: 5,
   duplicateWindowDays: 3
 }

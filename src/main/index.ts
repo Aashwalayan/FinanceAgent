@@ -1,5 +1,8 @@
 import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { join } from 'path'
+import { basename, join } from 'path'
+import { ensureDefaultAccount } from '../core/accounts'
+import { importStatement } from '../core/import/importStatement'
+import { readSheetRows } from '../core/import/readFile'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { openDb, getUserVersion } from '../core/db'
@@ -42,8 +45,11 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
-  const demo = process.env.SEED_DEMO === '1'
-  const db = openDb(join(app.getPath('userData'), demo ? 'finance-demo.db' : 'finance.db'))
+    const demo = process.env.SEED_DEMO === '1'
+  const importPath = process.env.IMPORT_FILE
+  // Demo and test imports use their own database files so they never touch real data
+  const dbFile = demo ? 'finance-demo.db' : importPath ? 'finance-import-test.db' : 'finance.db'
+  const db = openDb(join(app.getPath('userData'), dbFile))
   console.log('DB ready, schema version:', getUserVersion(db))
 
   if (demo) {
@@ -64,26 +70,25 @@ app.whenReady().then(() => {
     )
   }
 
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
-
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
-  })
-
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
-
-  createWindow()
-
-  app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
+  if (importPath) {
+    const summary = importStatement(
+      db,
+      ensureDefaultAccount(db),
+      basename(importPath),
+      readSheetRows(importPath)
+    )
+    console.log('Import:', summary)
+    console.log(`Detection created ${runDetection(db)} new alerts`)
+    console.table(
+      db
+        .prepare(
+          `SELECT t.txn_date AS date, a.rule, a.severity, a.reason
+           FROM alerts a JOIN transactions t ON t.id = a.transaction_id
+           ORDER BY t.txn_date`
+        )
+        .all()
+    )
+  }
 })
 
 // Quit when all windows are closed, except on macOS. There, it's common
