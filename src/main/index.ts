@@ -45,50 +45,72 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  app.whenReady().then(() => {
+    // Set app user model id for windows
+    electronApp.setAppUserModelId('com.electron')
+
+    // Default open or close DevTools by F12 in development
+    // and ignore CommandOrControl + R in production.
+    app.on('browser-window-created', (_, window) => {
+      optimizer.watchWindowShortcuts(window)
+    })
+
+    // IPC test
+    ipcMain.on('ping', () => console.log('pong'))
+
     const demo = process.env.SEED_DEMO === '1'
-  const importPath = process.env.IMPORT_FILE
-  // Demo and test imports use their own database files so they never touch real data
-  const dbFile = demo ? 'finance-demo.db' : importPath ? 'finance-import-test.db' : 'finance.db'
-  const db = openDb(join(app.getPath('userData'), dbFile))
-  console.log('DB ready, schema version:', getUserVersion(db))
+    const importPath = process.env.IMPORT_FILE
+    // Demo and test imports use their own database files so they never touch real data
+    const dbFile = demo ? 'finance-demo.db' : importPath ? 'finance-import-test.db' : 'finance.db'
+    const db = openDb(join(app.getPath('userData'), dbFile))
+    console.log('DB ready, schema version:', getUserVersion(db))
 
-  if (demo) {
-    const row = db.prepare('SELECT COUNT(*) AS n FROM transactions').get() as { n: number }
-    if (row.n === 0) {
-      const planted = seedDemoData(db)
-      console.log(`Seeded demo data with ${planted.length} planted anomalies`)
+    if (demo) {
+      const row = db.prepare('SELECT COUNT(*) AS n FROM transactions').get() as { n: number }
+      if (row.n === 0) {
+        const planted = seedDemoData(db)
+        console.log(`Seeded demo data with ${planted.length} planted anomalies`)
+      }
+      console.log(`Detection created ${runDetection(db)} new alerts`)
+      console.table(
+        db
+          .prepare(
+            `SELECT t.txn_date AS date, a.rule, a.severity, a.reason
+           FROM alerts a JOIN transactions t ON t.id = a.transaction_id
+           ORDER BY t.txn_date`
+          )
+          .all()
+      )
     }
-    console.log(`Detection created ${runDetection(db)} new alerts`)
-    console.table(
-      db
-        .prepare(
-          `SELECT t.txn_date AS date, a.rule, a.severity, a.reason
-           FROM alerts a JOIN transactions t ON t.id = a.transaction_id
-           ORDER BY t.txn_date`
-        )
-        .all()
-    )
-  }
 
-  if (importPath) {
-    const summary = importStatement(
-      db,
-      ensureDefaultAccount(db),
-      basename(importPath),
-      readSheetRows(importPath)
-    )
-    console.log('Import:', summary)
-    console.log(`Detection created ${runDetection(db)} new alerts`)
-    console.table(
-      db
-        .prepare(
-          `SELECT t.txn_date AS date, a.rule, a.severity, a.reason
+    if (importPath) {
+      const summary = importStatement(
+        db,
+        ensureDefaultAccount(db),
+        basename(importPath),
+        readSheetRows(importPath)
+      )
+      console.log('Import:', summary)
+      console.log(`Detection created ${runDetection(db)} new alerts`)
+      console.table(
+        db
+          .prepare(
+            `SELECT t.txn_date AS date, a.rule, a.severity, a.reason
            FROM alerts a JOIN transactions t ON t.id = a.transaction_id
            ORDER BY t.txn_date`
-        )
-        .all()
-    )
-  }
+          )
+          .all()
+      )
+    }
+
+    createWindow()
+
+    app.on('activate', function () {
+      // On macOS it's common to re-create a window in the app when the
+      // dock icon is clicked and there are no other windows open.
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
 })
 
 // Quit when all windows are closed, except on macOS. There, it's common
