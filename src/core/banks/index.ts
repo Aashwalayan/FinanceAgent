@@ -9,5 +9,9 @@ export function detectBank(headerText: string): BankProfile {
   return PROFILES.find((p) => p.matches(headerText)) ?? genericProfile
 }
 
+export function bankLabel(id: string): string {
+  return PROFILES.find((p) => p.id === id)?.label ?? genericProfile.label
+}
+
 export { genericProfile }
 export type { BankProfile, Narration } from './types'

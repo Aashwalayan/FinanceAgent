@@ -1,8 +1,12 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { ImportRecord, ImportResponse } from '../core/service'
 
-// Custom APIs for renderer
-const api = {}
+// The only things the screens are allowed to ask the main process for.
+const api = {
+  importStatement: (): Promise<ImportResponse> => ipcRenderer.invoke('statements:import'),
+  importHistory: (): Promise<ImportRecord[]> => ipcRenderer.invoke('statements:history')
+}
 
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise

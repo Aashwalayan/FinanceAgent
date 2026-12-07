@@ -8,6 +8,7 @@ import icon from '../../resources/icon.png?asset'
 import { openDb, getUserVersion } from '../core/db'
 import { seedDemoData } from '../core/seed'
 import { runDetection } from '../core/detect/run'
+import { registerIpc} from './ipc'
 
 function createWindow(): void {
   // Create the browser window.
@@ -63,6 +64,7 @@ app.whenReady().then(() => {
     // Demo and test imports use their own database files so they never touch real data
     const dbFile = demo ? 'finance-demo.db' : importPath ? 'finance-import-test.db' : 'finance.db'
     const db = openDb(join(app.getPath('userData'), dbFile))
+    registerIpc(db)
     console.log('DB ready, schema version:', getUserVersion(db))
 
     if (demo) {
