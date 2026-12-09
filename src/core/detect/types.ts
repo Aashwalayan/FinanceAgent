@@ -7,6 +7,7 @@ export interface TxnRecord {
   counterpartyId: number | null
   counterpartyName: string | null
   identifier: string | null // e.g. the UPI ID used in this transaction
+  channel?: 'cash' | null // ATM withdrawls and cash deposits
 }
 
 export type Severity = 'low' | 'medium' | 'high'

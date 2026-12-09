@@ -35,6 +35,7 @@ export function detectAnomalies(
   for (const t of txns) {
     const hist = t.counterpartyId !== null ? parties.get(t.counterpartyId) : undefined
     const name = t.counterpartyName ?? 'this payee'
+    const cash = t.channel === 'cash'
 
     if (
       t.direction === 'debit' &&
@@ -125,14 +126,16 @@ export function detectAnomalies(
             transactionId: t.id,
             rule: 'large_payment',
             severity: ratio >= 8 ? 'high' : 'medium',
-            reason: `Payment of ${formatPaise(t.amountPaise)} is ${ratio.toFixed(1)}x your typical payment of ${formatPaise(overall)}. The statement doesn't show who it went to.`,
-            evidence: { overallMedianPaise: overall, ratio }
+            reason: cash
+              ? `Cash withdrawal of ${formatPaise(t.amountPaise)} is ${ratio.toFixed(1)}x your typical payment of ${formatPaise(overall)}.`
+              : `Payment of ${formatPaise(t.amountPaise)} is ${ratio.toFixed(1)}x your typical payment of ${formatPaise(overall)}. The statement doesn't show who it went to.`,
+            evidence: { overallMedianPaise: overall, ratio, cash }
           })
         }
       }
 
-      // 6. Same amount paid twice within a few days
-      const dup = recentUnattributed.find(
+      // 6. Same amount paid twice within a few days (not for cash: repeat withdrawals are normal)
+      const dup = cash ? undefined : recentUnattributed.find(
         (r) => r.amount === t.amountPaise && daysBetween(r.date, t.date) <= opt.duplicateWindowDays
       )
       if (dup) {
@@ -161,7 +164,7 @@ export function detectAnomalies(
         h.debits.push(t.amountPaise)
         h.recent.push({ date: t.date, amount: t.amountPaise })
       }
-    } else if (t.direction === 'debit') {
+    } else if (t.direction === 'debit' && !cash) {
       recentUnattributed.push({ date: t.date, amount: t.amountPaise })
     }
     if (t.direction === 'debit') allDebits.push(t.amountPaise)

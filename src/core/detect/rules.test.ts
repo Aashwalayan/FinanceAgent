@@ -109,3 +109,21 @@ describe('payments where the statement does not show the payee', () => {
     expect(detectAnomalies([tx('2026-10-14', 90, null), tx('2026-10-15', 90, null)])).toEqual([])
   })
 })
+
+describe('cash withdrawals', () => {
+  const usual = [7000, 7100, 6900, 7050, 6950, 7200, 6800, 7150, 6850, 7020, 6980, 7080].map((r, i) =>
+    tx(`2026-${String(i + 1).padStart(2, '0')}-15`, r, null)
+  )
+  const cash = (date: string, rupees: number): TxnRecord => ({ ...tx(date, rupees, null), channel: 'cash' })
+
+  it('words a large withdrawal as cash, not as an unknown payee', () => {
+    const alerts = detectAnomalies([...usual, cash('2026-12-20', 60000)])
+    expect(names(alerts)).toEqual(['large_payment'])
+    expect(alerts[0].reason).toMatch(/^Cash withdrawal of/)
+    expect(alerts[0].reason).not.toMatch(/doesn't show who/)
+  })
+
+  it('does not treat repeat withdrawals of the same amount as duplicates', () => {
+    expect(detectAnomalies([cash('2026-10-14', 6200), cash('2026-10-15', 6200)])).toEqual([])
+  })
+})

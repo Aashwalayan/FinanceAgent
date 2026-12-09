@@ -1,11 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { AlertCounts, AlertItem, AlertStatus } from '../core/alerts'
 import type { ImportRecord, ImportResponse } from '../core/service'
 
 // The only things the screens are allowed to ask the main process for.
 const api = {
   importStatement: (): Promise<ImportResponse> => ipcRenderer.invoke('statements:import'),
-  importHistory: (): Promise<ImportRecord[]> => ipcRenderer.invoke('statements:history')
+  importHistory: (): Promise<ImportRecord[]> => ipcRenderer.invoke('statements:history'),
+  listAlerts: (status: AlertStatus): Promise<AlertItem[]> => ipcRenderer.invoke('alerts:list', status),
+  alertCounts: (): Promise<AlertCounts> => ipcRenderer.invoke('alerts:counts'),
+  setAlertStatus: (id: number, status: AlertStatus): Promise<boolean> =>
+    ipcRenderer.invoke('alerts:set-status', id, status)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

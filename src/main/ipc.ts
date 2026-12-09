@@ -1,11 +1,12 @@
 import { BrowserWindow, dialog, ipcMain, type OpenDialogOptions } from 'electron'
+import { alertCounts, listAlerts, parseStatus, setAlertStatus, type AlertCounts, type AlertItem } from '../core/alerts'
 import type { Db } from '../core/db'
 import { StatementFormatError } from '../core/import/types'
 import { importFile, listImports, type ImportRecord, type ImportResponse } from '../core/service'
 
 // The screens ask for things by name; everything real happens here, in the main process.
 export function registerIpc(db: Db): void {
-  // "Import a statement": ask for a file, read it, save the payments, look for unusual ones.
+  // "Add a statement": ask for a file, read it, save the payments, look for unusual ones.
   ipcMain.handle('statements:import', async (event): Promise<ImportResponse> => {
     const options: OpenDialogOptions = {
       title: 'Choose a bank statement',
@@ -28,4 +29,13 @@ export function registerIpc(db: Db): void {
   })
 
   ipcMain.handle('statements:history', (): ImportRecord[] => listImports(db))
+
+  // Alerts. Values from the screens are checked before they touch the database.
+  ipcMain.handle('alerts:list', (_event, status: unknown): AlertItem[] => listAlerts(db, parseStatus(status) ?? undefined))
+  ipcMain.handle('alerts:counts', (): AlertCounts => alertCounts(db))
+  ipcMain.handle('alerts:set-status', (_event, id: unknown, status: unknown): boolean => {
+    const next = parseStatus(status)
+    if (!Number.isInteger(id) || next === null) return false
+    return setAlertStatus(db, id as number, next)
+  })
 }
