@@ -9,7 +9,8 @@ const api = {
   importStatement: (): Promise<ImportResponse> => ipcRenderer.invoke('statements:import'),
   getDashboard: (): Promise<DashboardData> => ipcRenderer.invoke('dashboard:get'),
   importHistory: (): Promise<ImportRecord[]> => ipcRenderer.invoke('statements:history'),
-  listAlerts: (status: AlertStatus): Promise<AlertItem[]> => ipcRenderer.invoke('alerts:list', status),
+  listAlerts: (status: AlertStatus): Promise<AlertItem[]> =>
+    ipcRenderer.invoke('alerts:list', status),
   alertCounts: (): Promise<AlertCounts> => ipcRenderer.invoke('alerts:counts'),
   setAlertStatus: (id: number, status: AlertStatus): Promise<boolean> =>
     ipcRenderer.invoke('alerts:set-status', id, status)
