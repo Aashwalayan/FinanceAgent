@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import Alerts from './screens/Alerts'
+import Dashboard from './screens/Dashboard'
 import Statements from './screens/Statements'
 
-type View = 'statements' | 'alerts'
+type View = 'dashboard' | 'statements' | 'alerts'
 
 const VIEWS: { id: View; label: string }[] = [
+  { id: 'dashboard', label: 'Dashboard' },
   { id: 'statements', label: 'Statements' },
   { id: 'alerts', label: 'Alerts' }
 ]
 
 export default function App(): React.JSX.Element {
-  const [view, setView] = useState<View>('statements')
+  const [view, setView] = useState<View>('dashboard')
 
   return (
     <div className="shell">
@@ -28,7 +30,9 @@ export default function App(): React.JSX.Element {
         ))}
       </nav>
       <div className="main">
-        {/* Statements stays mounted so the last result is still there when you come back */}
+        {/* Dashboard and Alerts load fresh each time you open them. Statements stays mounted so
+            the last result is still there when you come back. */}
+        {view === 'dashboard' && <Dashboard go={setView} />}
         <div hidden={view !== 'statements'}>
           <Statements />
         </div>

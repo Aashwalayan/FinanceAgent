@@ -61,3 +61,25 @@ th{font-weight:600;border-bottom-width:2px}
 .decide button{padding:8px 16px;border:0;background:none;color:var(--dusk);font-weight:600;font-size:14px;cursor:pointer;transition:background .2s,color .2s}
 .decide button:hover:not([aria-pressed=true]){background:color-mix(in srgb,var(--dusk) 26%,transparent)}
 .decide button[aria-pressed=true]{background:var(--dusk);color:var(--ink);cursor:default}
+
+
+/* Dashboard */
+.nudge{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 8px}
+.nudge p{margin:0}
+.stats.big{margin:24px 0 8px;gap:18px 44px}
+.stats.big .stat b{font-size:28px}
+.block{margin-top:36px}
+.legend{display:flex;gap:22px;margin:6px 0 2px}
+.key{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid var(--dusk)}
+.key.in{background:var(--dusk)}
+.chart{display:block;width:100%;height:auto;margin:4px 0 18px}
+.chart line{stroke:var(--dusk);stroke-width:2}
+.chart text{fill:var(--dusk);font:12px system-ui,'Segoe UI',sans-serif}
+.bar-in{fill:var(--dusk)}
+.bar-out{fill:var(--ink);stroke:var(--dusk);stroke-width:2}
+.twin{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:36px;margin-top:40px}
+.big-list{list-style:none;margin:10px 0 0;padding:0}
+.big-list li{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--dusk)}
+.big-list .who{font-weight:600}
+.big-list .when{font-size:13px}
+.amt-s{font:600 18px Georgia,'Times New Roman',serif;white-space:nowrap}

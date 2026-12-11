@@ -50,9 +50,39 @@ declare global {
     suspicious: number
   }
 
+  interface MonthRow {
+    month: string
+    incomePaise: number
+    expensePaise: number
+  }
+
+  interface BigPayment {
+    id: number
+    date: string
+    amountPaise: number
+    who: string
+    named: boolean
+    description: string
+  }
+
+  interface DashboardData {
+    hasData: boolean
+    from: string | null
+    to: string | null
+    payments: number
+    balancePaise: number | null
+    incomePaise: number
+    expensePaise: number
+    months: MonthRow[]
+    biggestOut: BigPayment[]
+    biggestIn: BigPayment[]
+    openAlerts: number
+  }
+
   interface Window {
     electron: ElectronAPI
     api: {
+      getDashboard: () => Promise<DashboardData>
       importStatement: () => Promise<ImportResponse>
       importHistory: () => Promise<ImportRecord[]>
       listAlerts: (status: AlertStatus) => Promise<AlertItem[]>

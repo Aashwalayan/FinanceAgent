@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { day, rupees } from '../format'
 
 const TITLES: Record<string, string> = {
   unusual_amount: 'Unusual amount',
@@ -21,20 +22,20 @@ const EMPTY: Record<AlertStatus, string> = {
   suspicious: 'Nothing has been marked as suspicious.'
 }
 
-function rupees(paise: number): string {
-  return '₹' + (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
-function day(iso: string): string {
-  return new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function AlertCard({ a, onDecide }: { a: AlertItem; onDecide: (id: number, s: AlertStatus) => void }): React.JSX.Element {
+function AlertCard({
+  a,
+  onDecide
+}: {
+  a: AlertItem
+  onDecide: (id: number, s: AlertStatus) => void
+}): React.JSX.Element {
   return (
     <li className="alert">
       <div className="top">
         <span>
-          <span className={`chip ${a.severity}`}>{a.severity === 'high' ? 'High' : a.severity === 'medium' ? 'Medium' : 'Low'}</span>
+          <span className={`chip ${a.severity}`}>
+            {a.severity === 'high' ? 'High' : a.severity === 'medium' ? 'Medium' : 'Low'}
+          </span>
           <h3>{TITLES[a.rule] ?? 'Unusual payment'}</h3>
         </span>
         <span className="amt">{rupees(a.amountPaise)}</span>
@@ -44,12 +45,19 @@ function AlertCard({ a, onDecide }: { a: AlertItem; onDecide: (id: number, s: Al
         <span>{day(a.date)}</span>
         {a.counterparty && <span>{a.counterparty}</span>}
       </p>
-      <p className="bank" title="How your bank wrote this payment, so you can find it on the statement">
+      <p
+        className="bank"
+        title="How your bank wrote this payment, so you can find it on the statement"
+      >
         {a.description}
       </p>
       <div className="decide" role="group" aria-label="Your decision">
         {FILTERS.map((f) => (
-          <button key={f.id} aria-pressed={a.status === f.id} onClick={() => a.status !== f.id && onDecide(a.id, f.id)}>
+          <button
+            key={f.id}
+            aria-pressed={a.status === f.id}
+            onClick={() => a.status !== f.id && onDecide(a.id, f.id)}
+          >
             {f.label}
           </button>
         ))}
@@ -85,8 +93,8 @@ export default function Alerts(): React.JSX.Element {
     <main className="screen">
       <h1>Alerts</h1>
       <p className="lede">
-        Payments worth a second look. An alert is a prompt to check, not a verdict. Mark each one as expected or
-        suspicious once you have looked at it.
+        Payments worth a second look. An alert is a prompt to check, not a verdict. Mark each one as
+        expected or suspicious once you have looked at it.
       </p>
 
       <div className="filters" role="group" aria-label="Show">
