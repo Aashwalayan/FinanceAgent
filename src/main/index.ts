@@ -8,13 +8,15 @@ import icon from '../../resources/icon.png?asset'
 import { openDb, getUserVersion } from '../core/db'
 import { seedDemoData } from '../core/seed'
 import { runDetection } from '../core/detect/run'
-import { registerIpc} from './ipc'
+import { registerIpc } from './ipc'
 
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: 1100,
+    height: 740,
+    minWidth: 860,
+    minHeight: 600,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),

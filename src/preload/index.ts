@@ -11,7 +11,7 @@ const api = {
   importHistory: (): Promise<ImportRecord[]> => ipcRenderer.invoke('statements:history'),
   listAlerts: (status: AlertStatus): Promise<AlertItem[]> =>
     ipcRenderer.invoke('alerts:list', status),
-  alertCounts: (): Promise<AlertCounts> => ipcRenderer.invoke('alerts:counts'),
+  alertCounts: (): Promise<AlertCounts> => ipcRenderer.invoke('alerts:counts'), 
   setAlertStatus: (id: number, status: AlertStatus): Promise<boolean> =>
     ipcRenderer.invoke('alerts:set-status', id, status)
 }

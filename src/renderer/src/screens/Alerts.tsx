@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import SlideGroup from '../components/SlideGroup'
 import { day, rupees } from '../format'
 
 const TITLES: Record<string, string> = {
@@ -51,17 +52,14 @@ function AlertCard({
       >
         {a.description}
       </p>
-      <div className="decide" role="group" aria-label="Your decision">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            aria-pressed={a.status === f.id}
-            onClick={() => a.status !== f.id && onDecide(a.id, f.id)}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <SlideGroup
+        className="decide"
+        variant="toggle"
+        label="Your decision"
+        items={FILTERS}
+        value={a.status}
+        onSelect={(next) => next !== a.status && onDecide(a.id, next)}
+      />
     </li>
   )
 }
@@ -97,13 +95,14 @@ export default function Alerts(): React.JSX.Element {
         expected or suspicious once you have looked at it.
       </p>
 
-      <div className="filters" role="group" aria-label="Show">
-        {FILTERS.map((f) => (
-          <button key={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-            {f.label} <b>{counts[f.id]}</b>
-          </button>
-        ))}
-      </div>
+      <SlideGroup
+        className="filters"
+        variant="toggle"
+        label="Show"
+        items={FILTERS.map((f) => ({ ...f, count: counts[f.id] }))}
+        value={filter}
+        onSelect={setFilter}
+      />
 
       {items !== null && items.length === 0 && <p className="empty">{EMPTY[filter]}</p>}
       <ul className="alerts">
