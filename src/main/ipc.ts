@@ -12,6 +12,14 @@ import { StatementFormatError } from '../core/import/types'
 import { importFile, listImports, type ImportRecord, type ImportResponse } from '../core/service'
 import { getDashboard, type DashboardData } from '../core/dashboard'
 import { listPayees, mergePayees, updatePayee, type PayeeItem } from '../core/payees'
+import { writeFileSync } from 'node:fs'
+import {
+  assignPayee,
+  exportCsv,
+  listTransactions,
+  parseTxnFilter,
+  type TxnPage
+} from '../core/transactions'
 
 // The screens ask for things by name; everything real happens here, in the main process.
 export function registerIpc(db: Db): void {
@@ -42,6 +50,32 @@ export function registerIpc(db: Db): void {
   ipcMain.handle('statements:history', (): ImportRecord[] => listImports(db))
 
   ipcMain.handle('dashboard:get', (): DashboardData => getDashboard(db))
+
+  // Transactions. The filter is cleaned up by parseTxnFilter, targets are checked by assignPayee.
+  ipcMain.handle('transactions:list', (_event, filter: unknown): TxnPage =>
+    listTransactions(db, parseTxnFilter(filter))
+  )
+  ipcMain.handle('transactions:assign', (_event, id: unknown, target: unknown): boolean =>
+    Number.isInteger(id) ? assignPayee(db, id as number, target) : false
+  )
+  ipcMain.handle('transactions:export', async (event, filter: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const options = {
+      title: 'Save payments as CSV',
+      defaultPath: 'payments.csv',
+      filters: [{ name: 'CSV (opens in Excel)', extensions: ['csv'] }]
+    }
+    const pick = win
+      ? await dialog.showSaveDialog(win, options)
+      : await dialog.showSaveDialog(options)
+    if (pick.canceled || !pick.filePath) return { status: 'cancelled' as const }
+    try {
+      writeFileSync(pick.filePath, exportCsv(db, parseTxnFilter(filter)), 'utf8')
+      return { status: 'saved' as const, path: pick.filePath }
+    } catch {
+      return { status: 'error' as const }
+    }
+  })
 
   // Payees. Values from the screens are checked inside updatePayee and mergePayees.
   ipcMain.handle('payees:list', (_event, query: unknown): PayeeItem[] =>

@@ -133,3 +133,23 @@ select option{background:var(--ink);color:var(--dusk)}
 .confirm p{margin:0 0 10px}
 .quiet{margin:10px 0 0;max-width:38em;font-style:italic}
 .tag{display:inline-block;margin-left:8px;padding:0 8px;border:1px solid var(--dusk);font:600 12px var(--sans);vertical-align:2px}
+
+
+/* Transactions */
+input{color-scheme:dark}
+.filterbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 8px}
+.filterbar .search{margin:0;flex:1 1 220px}
+.filterbar label{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.filterbar input[type=checkbox]{width:18px;height:18px;padding:0;accent-color:var(--dusk)}
+.sumline{margin:14px 0 4px}
+.txns{list-style:none;margin:0;padding:0}
+.txn{display:grid;grid-template-columns:96px 1fr auto;gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--dusk)}
+.txn .when{font-weight:600}
+.txn .what{min-width:0}
+.txn .what .bank{margin:2px 0 0}
+.txn .money{text-align:right;white-space:nowrap}
+.txn .money b{display:block;font:600 17px var(--serif)}
+.txn .money span{font-size:12px}
+.txn .name{grid-column:2/4;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pager{display:flex;align-items:center;gap:12px;margin-top:18px}
+.pager span{flex:1}

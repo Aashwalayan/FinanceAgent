@@ -98,6 +98,35 @@ declare global {
     upiIds: string[]
   }
 
+  interface TxnFilter {
+    query: string
+    direction: 'all' | 'debit' | 'credit'
+    from: string | null
+    to: string | null
+    unnamedOnly: boolean
+    limit: number
+    offset: number
+  }
+
+  interface TxnItem {
+    id: number
+    date: string
+    description: string
+    amountPaise: number
+    direction: 'debit' | 'credit'
+    balancePaise: number | null
+    payeeId: number | null
+    payee: string | null
+    openAlerts: number
+  }
+
+  interface TxnPage {
+    items: TxnItem[]
+    total: number
+    inPaise: number
+    outPaise: number
+  }
+
   interface Window {
     electron: ElectronAPI
     api: {
@@ -113,6 +142,16 @@ declare global {
         patch: { name?: string; type?: PayeeType; trusted?: boolean }
       ) => Promise<boolean>
       mergePayees: (fromId: number, intoId: number) => Promise<boolean>
+      listTransactions: (filter: Partial<TxnFilter>) => Promise<TxnPage>
+      assignPayee: (
+        id: number,
+        target: { payeeId: number } | { newName: string }
+      ) => Promise<boolean>
+      exportTransactions: (
+        filter: Partial<TxnFilter>
+      ) => Promise<
+        { status: 'saved'; path: string } | { status: 'cancelled' } | { status: 'error' }
+      >
     }
   }
 }
