@@ -20,7 +20,7 @@ describe('importFile', () => {
       duplicates: 0,
       warnings: [],
       alertsCreated: 4,
-      alertsQuited: 0
+      alertsQuieted: 0
     })
   })
 
