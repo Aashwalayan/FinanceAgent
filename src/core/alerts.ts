@@ -1,4 +1,5 @@
 import type { Db } from './db'
+import { forgetAlert, learnFromAlert, limitFor, type QuietScope } from './quiet'
 
 export type AlertStatus = 'open' | 'expected' | 'suspicious'
 
@@ -14,6 +15,8 @@ export interface AlertItem {
   direction: 'debit' | 'credit'
   description: string // the bank's own text for the payment
   counterparty: string | null
+  // Set on an alert marked Expected that now quiets later payments like it
+  quiet: { scope: QuietScope; limitPaise: number } | null
 }
 
 export interface AlertCounts {
@@ -35,10 +38,11 @@ export function listAlerts(db: Db, status?: AlertStatus): AlertItem[] {
     .prepare(
       `SELECT a.id, a.rule, a.severity, a.reason, a.status, a.created_at,
               t.txn_date, t.amount_paise, t.direction, t.description,
-              c.display_name AS counterparty
+              c.display_name AS counterparty, q.scope AS quiet_scope, q.max_amount_paise AS quiet_max
        FROM alerts a
        JOIN transactions t ON t.id = a.transaction_id
        LEFT JOIN counterparties c ON c.id = t.counterparty_id
+       LEFT JOIN quiet_rules q ON q.source_alert_id = a.id
        WHERE (? IS NULL OR a.status = ?)
        ORDER BY CASE a.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, t.txn_date DESC, a.id DESC`
     )
@@ -54,6 +58,8 @@ export function listAlerts(db: Db, status?: AlertStatus): AlertItem[] {
     direction: 'debit' | 'credit'
     description: string
     counterparty: string | null
+    quiet_scope: QuietScope | null
+    quiet_max: number | null
   }[]
   return rows.map((r) => ({
     id: r.id,
@@ -66,13 +72,19 @@ export function listAlerts(db: Db, status?: AlertStatus): AlertItem[] {
     amountPaise: r.amount_paise,
     direction: r.direction,
     description: r.description,
-    counterparty: r.counterparty
+    counterparty: r.counterparty,
+    quiet:
+      r.quiet_scope !== null && r.quiet_max !== null
+        ? { scope: r.quiet_scope, limitPaise: limitFor(r.quiet_scope, r.quiet_max) }
+        : null
   }))
 }
 
 export function alertCounts(db: Db): AlertCounts {
   const counts: AlertCounts = { open: 0, expected: 0, suspicious: 0 }
-  const rows = db.prepare('SELECT status, COUNT(*) AS n FROM alerts GROUP BY status').all() as unknown as {
+  const rows = db
+    .prepare('SELECT status, COUNT(*) AS n FROM alerts GROUP BY status')
+    .all() as unknown as {
     status: AlertStatus
     n: number
   }[]
@@ -80,8 +92,21 @@ export function alertCounts(db: Db): AlertCounts {
   return counts
 }
 
-// Returns false if there is no alert with that id.
+// Returns false if there is no alert with that id. Marking an amount alert Expected also teaches
+// the app to keep later, similar payments quiet; changing or undoing the decision forgets that.
 export function setAlertStatus(db: Db, id: number, status: AlertStatus): boolean {
-  const res = db.prepare('UPDATE alerts SET status = ? WHERE id = ?').run(status, id)
-  return Number(res.changes) > 0
+  db.exec('BEGIN')
+  try {
+    const res = db.prepare('UPDATE alerts SET status = ? WHERE id = ?').run(status, id)
+    const found = Number(res.changes) > 0
+    if (found) {
+      forgetAlert(db, id)
+      if (status === 'expected') learnFromAlert(db, id)
+    }
+    db.exec('COMMIT')
+    return found
+  } catch (err) {
+    db.exec('ROLLBACK')
+    throw err
+  }
 }

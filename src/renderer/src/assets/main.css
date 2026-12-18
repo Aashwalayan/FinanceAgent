@@ -108,3 +108,28 @@ th{font-weight:600;border-bottom-width:2px}
 .amt-s{font:600 18px var(--serif);white-space:nowrap}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+/* Payees and form controls */
+.search{display:block;width:100%;max-width:360px;margin:0 0 8px}
+input,select{padding:9px 12px;border:2px solid var(--dusk);background:var(--glass);color:var(--dusk);font:500 15px var(--sans);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+input::placeholder{color:var(--dusk);opacity:.7}
+select option{background:var(--ink);color:var(--dusk)}
+.btn.ghost{background:var(--glass);color:var(--dusk);padding:8px 16px;font-size:14px}
+.btn.ghost:hover:not(:disabled){background:var(--dusk);color:var(--ink)}
+.btn.ghost[aria-pressed=true]{background:var(--dusk);color:var(--ink)}
+.payees{list-style:none;margin:0;padding:0}
+.payee{margin-top:18px;padding:22px;border:2px solid var(--dusk);background:var(--glass-lite)}
+.payee .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.payee h3{margin:0 0 4px}
+.payee .sums{text-align:right;white-space:nowrap}
+.payee .sums p{margin:0 0 4px}
+.payee .ids{margin:8px 0 0;font:12px/1.4 Consolas,'Courier New',monospace;word-break:break-all}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:14px}
+.tools label{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.rename{display:flex;flex-wrap:wrap;gap:8px}
+.rename input{min-width:220px}
+.confirm{margin-top:14px;padding:14px 16px;border:2px solid var(--dusk);background:var(--glass)}
+.confirm p{margin:0 0 10px}
+.quiet{margin:10px 0 0;max-width:38em;font-style:italic}
+.tag{display:inline-block;margin-left:8px;padding:0 8px;border:1px solid var(--dusk);font:600 12px var(--sans);vertical-align:2px}

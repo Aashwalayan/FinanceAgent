@@ -3,6 +3,7 @@ import { electronAPI } from '@electron-toolkit/preload'
 import type { AlertCounts, AlertItem, AlertStatus } from '../core/alerts'
 import type { ImportRecord, ImportResponse } from '../core/service'
 import type { DashboardData } from '../core/dashboard'
+import type { PayeeItem } from '../core/payees'
 
 // The only things the screens are allowed to ask the main process for.
 const api = {
@@ -11,9 +12,16 @@ const api = {
   importHistory: (): Promise<ImportRecord[]> => ipcRenderer.invoke('statements:history'),
   listAlerts: (status: AlertStatus): Promise<AlertItem[]> =>
     ipcRenderer.invoke('alerts:list', status),
-  alertCounts: (): Promise<AlertCounts> => ipcRenderer.invoke('alerts:counts'), 
+  alertCounts: (): Promise<AlertCounts> => ipcRenderer.invoke('alerts:counts'),
   setAlertStatus: (id: number, status: AlertStatus): Promise<boolean> =>
-    ipcRenderer.invoke('alerts:set-status', id, status)
+    ipcRenderer.invoke('alerts:set-status', id, status),
+  listPayees: (query: string): Promise<PayeeItem[]> => ipcRenderer.invoke('payees:list', query),
+  updatePayee: (
+    id: number,
+    patch: { name?: string; type?: PayeeItem['type']; trusted?: boolean }
+  ): Promise<boolean> => ipcRenderer.invoke('payees:update', id, patch),
+  mergePayees: (fromId: number, intoId: number): Promise<boolean> =>
+    ipcRenderer.invoke('payees:merge', fromId, intoId)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

@@ -74,9 +74,25 @@ export const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
-  CREATE TABLE settings (
+    CREATE TABLE settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  `,
+
+  // 2: owner decisions that quiet later alerts, and a flag so a name the owner chose is kept
+  `
+  ALTER TABLE counterparties ADD COLUMN renamed INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE quiet_rules (
+    id INTEGER PRIMARY KEY,
+    source_alert_id INTEGER NOT NULL UNIQUE REFERENCES alerts(id),
+    scope TEXT NOT NULL CHECK (scope IN ('payee', 'cash', 'unnamed')),
+    counterparty_id INTEGER REFERENCES counterparties(id),
+    max_amount_paise INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX idx_quiet_payee ON quiet_rules (counterparty_id);
   `
 ]

@@ -12,6 +12,7 @@ declare global {
     duplicates: number
     warnings: string[]
     alertsCreated: number
+    alertsQuieted: number
   }
 
   interface ImportRecord {
@@ -42,6 +43,7 @@ declare global {
     direction: 'debit' | 'credit'
     description: string
     counterparty: string | null
+    quiet: { scope: 'payee' | 'cash' | 'unnamed'; limitPaise: number } | null
   }
 
   interface AlertCounts {
@@ -79,6 +81,23 @@ declare global {
     openAlerts: number
   }
 
+  type PayeeType = 'unknown' | 'supplier' | 'customer' | 'employee' | 'utility' | 'other'
+
+  interface PayeeItem {
+    id: number
+    name: string
+    type: PayeeType
+    trusted: boolean
+    firstSeen: string | null
+    lastSeen: string | null
+    paidCount: number
+    paidPaise: number
+    receivedCount: number
+    receivedPaise: number
+    openAlerts: number
+    upiIds: string[]
+  }
+
   interface Window {
     electron: ElectronAPI
     api: {
@@ -88,6 +107,12 @@ declare global {
       listAlerts: (status: AlertStatus) => Promise<AlertItem[]>
       alertCounts: () => Promise<AlertCounts>
       setAlertStatus: (id: number, status: AlertStatus) => Promise<boolean>
+      listPayees: (query: string) => Promise<PayeeItem[]>
+      updatePayee: (
+        id: number,
+        patch: { name?: string; type?: PayeeType; trusted?: boolean }
+      ) => Promise<boolean>
+      mergePayees: (fromId: number, intoId: number) => Promise<boolean>
     }
   }
 }

@@ -11,6 +11,7 @@ import type { Db } from '../core/db'
 import { StatementFormatError } from '../core/import/types'
 import { importFile, listImports, type ImportRecord, type ImportResponse } from '../core/service'
 import { getDashboard, type DashboardData } from '../core/dashboard'
+import { listPayees, mergePayees, updatePayee, type PayeeItem } from '../core/payees'
 
 // The screens ask for things by name; everything real happens here, in the main process.
 export function registerIpc(db: Db): void {
@@ -41,6 +42,17 @@ export function registerIpc(db: Db): void {
   ipcMain.handle('statements:history', (): ImportRecord[] => listImports(db))
 
   ipcMain.handle('dashboard:get', (): DashboardData => getDashboard(db))
+
+  // Payees. Values from the screens are checked inside updatePayee and mergePayees.
+  ipcMain.handle('payees:list', (_event, query: unknown): PayeeItem[] =>
+    listPayees(db, typeof query === 'string' ? query.slice(0, 80) : '')
+  )
+  ipcMain.handle('payees:update', (_event, id: unknown, patch: unknown): boolean =>
+    Number.isInteger(id) ? updatePayee(db, id as number, patch) : false
+  )
+  ipcMain.handle('payees:merge', (_event, fromId: unknown, intoId: unknown): boolean =>
+    mergePayees(db, fromId as number, intoId as number)
+  )
 
   // Alerts. Values from the screens are checked before they touch the database.
   ipcMain.handle('alerts:list', (_event, status: unknown): AlertItem[] =>

@@ -19,7 +19,8 @@ describe('importFile', () => {
       imported: 60,
       duplicates: 0,
       warnings: [],
-      alertsCreated: 4
+      alertsCreated: 4,
+      alertsQuited: 0
     })
   })
 
@@ -37,7 +38,12 @@ describe('importFile', () => {
     const list = listImports(db)
     expect(list).toHaveLength(2)
     expect(list[0].id).toBeGreaterThan(list[1].id)
-    expect(list[1]).toMatchObject({ fileName: 'cbi_fake_statement.xlsx', total: 60, imported: 60, duplicates: 0 })
+    expect(list[1]).toMatchObject({
+      fileName: 'cbi_fake_statement.xlsx',
+      total: 60,
+      imported: 60,
+      duplicates: 0
+    })
     expect(list[0]).toMatchObject({ imported: 0, duplicates: 60 })
   })
 

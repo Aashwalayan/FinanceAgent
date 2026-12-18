@@ -135,7 +135,7 @@ export function resolveCounterpartyParsed(db: Db, p: Narration, date: string): n
     // A complete name replaces a shorter, cut-off display name
     if (p.name && !p.truncated) {
       db.prepare(
-        'UPDATE counterparties SET display_name = ? WHERE id = ? AND length(display_name) < ?'
+        'UPDATE counterparties SET display_name = ? WHERE id = ? AND renamed = 0 AND length(display_name) < ?'
       ).run(p.name, id, p.name.length)
     }
   }

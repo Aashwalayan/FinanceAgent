@@ -23,6 +23,15 @@ const EMPTY: Record<AlertStatus, string> = {
   suspicious: 'Nothing has been marked as suspicious.'
 }
 
+// What an Expected decision now does, in plain words.
+function quietNote(q: NonNullable<AlertItem['quiet']>, payee: string | null): string {
+  const upTo = rupees(q.limitPaise)
+  if (q.scope === 'payee')
+    return `Later payments to ${payee ?? 'this payee'} up to ${upTo} will stay quiet.`
+  if (q.scope === 'cash') return `Later cash withdrawals up to ${upTo} will stay quiet.`
+  return `Later payments the statement does not name, up to ${upTo}, will stay quiet. That covers any payee, so only keep this if you recognise the payment.`
+}
+
 function AlertCard({
   a,
   onDecide
@@ -52,6 +61,11 @@ function AlertCard({
       >
         {a.description}
       </p>
+
+      {a.status === 'expected' && a.quiet && (
+        <p className="quiet">{quietNote(a.quiet, a.counterparty)}</p>
+      )}
+
       <SlideGroup
         className="decide"
         variant="toggle"

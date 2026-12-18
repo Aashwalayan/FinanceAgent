@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 import { ensureDefaultAccount } from './accounts'
 import { bankLabel } from './banks'
 import type { Db } from './db'
-import { runDetection } from './detect/run'
+import { runDetectionDetailed } from './detect/run'
 import { importStatement } from './import/importStatement'
 import { readSheetRows } from './import/readFile'
 
@@ -16,6 +16,7 @@ export interface StatementResult {
   duplicates: number // rows already added earlier
   warnings: string[]
   alertsCreated: number // new alerts found after this import
+  alertsQuieted: number // alerts held back because of earlier Expected decisions or trusted payees
 }
 
 export interface ImportRecord {
@@ -36,8 +37,11 @@ export type ImportResponse =
 // Read a statement file, save its payments, then look for unusual ones.
 export function importFile(db: Db, path: string): StatementResult {
   const fileName = basename(path)
+  const before = (
+    db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM transactions').get() as { m: number }
+  ).m
   const s = importStatement(db, ensureDefaultAccount(db), fileName, readSheetRows(path))
-  const alertsCreated = runDetection(db)
+  const detected = runDetectionDetailed(db, before)
   return {
     fileName,
     bank: s.bank,
@@ -46,7 +50,8 @@ export function importFile(db: Db, path: string): StatementResult {
     imported: s.imported,
     duplicates: s.duplicates,
     warnings: s.warnings,
-    alertsCreated
+    alertsCreated: detected.created,
+    alertsQuieted: detected.quieted
   }
 }
 
