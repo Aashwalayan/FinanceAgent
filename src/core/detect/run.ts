@@ -4,6 +4,7 @@ import type { Db } from '../db'
 import { AMOUNT_RULES, TRUSTED_ROOM, loadQuietRules, matchesQuietRule, scopeOf } from '../quiet'
 import { detectAnomalies } from './rules'
 import type { TxnRecord } from './types'
+import { detectOptionsFor, getAlertSettings } from '../settings'
 
 interface Row {
   id: number
@@ -35,7 +36,7 @@ export interface DetectionOutcome {
 export function runDetectionDetailed(db: Db, sinceTxnId = 0): DetectionOutcome {
   const rows = db
     .prepare(
-      `SELECT t.id, t.account_id t.txn_date, t.description, t.amount_paise, t.direction,
+      `SELECT t.id, t.account_id, t.txn_date, t.description, t.amount_paise, t.direction,
               t.counterparty_id, c.display_name AS counterparty_name,
               c.trusted AS counterparty_trusted, a.bank AS bank
        FROM transactions t
@@ -106,7 +107,8 @@ export function runDetectionDetailed(db: Db, sinceTxnId = 0): DetectionOutcome {
     const id = accountOf.get(t.id)!
     perAccount.set(id, [...(perAccount.get(id) ?? []), t])
   }
-  const drafts = [...perAccount.values()].flatMap((group) => detectAnomalies(group))
+  const options = detectOptionsFor(getAlertSettings(db))
+  const drafts = [...perAccount.values()].flatMap((group) => detectAnomalies(group, options))
 
   const find = db.prepare(
     'SELECT id, status, reason FROM alerts WHERE transaction_id = ? AND rule = ?'

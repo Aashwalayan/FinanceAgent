@@ -1,3 +1,4 @@
+import type { AlertSettings } from '../core/settings'
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { AlertCounts, AlertItem, AlertStatus } from '../core/alerts'
@@ -15,6 +16,14 @@ const api = {
   confirmImport: (target: { accountId: number } | { newName: string }): Promise<ImportResponse> =>
     ipcRenderer.invoke('statements:confirm', target),
   discardImport: (): Promise<boolean> => ipcRenderer.invoke('statements:discard'),
+  getSettings: (): Promise<AlertSettings> => ipcRenderer.invoke('settings:get'),
+  saveSettings: (
+    settings: AlertSettings
+  ): Promise<{ status: 'saved'; newAlerts: number } | { status: 'invalid' }> =>
+    ipcRenderer.invoke('settings:save', settings),
+  backupData: (): Promise<
+    { status: 'saved'; path: string } | { status: 'cancelled' } | { status: 'error' }
+  > => ipcRenderer.invoke('data:backup'),
   listAccounts: (): Promise<AccountInfo[]> => ipcRenderer.invoke('accounts:list'),
   renameAccount: (id: number, name: string): Promise<boolean> =>
     ipcRenderer.invoke('accounts:rename', id, name),

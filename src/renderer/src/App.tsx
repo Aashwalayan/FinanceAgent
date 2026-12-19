@@ -6,15 +6,17 @@ import Dashboard from './screens/Dashboard'
 import Payees from './screens/Payees'
 import Transactions from './screens/Transactions'
 import Statements from './screens/Statements'
+import Settings from './screens/Settings'
 
-type View = 'dashboard' | 'statements' | 'alerts' | 'payees' | 'transactions'
+type View = 'dashboard' | 'statements' | 'alerts' | 'payees' | 'transactions' | 'settings'
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'transactions', label: 'Transactions' },
   { id: 'statements', label: 'Statements' },
   { id: 'alerts', label: 'Alerts' },
-  { id: 'payees', label: 'Payees' }
+  { id: 'payees', label: 'Payees' },
+  { id: 'settings', label: 'Settings' }
 ]
 
 // Layers, bottom to top: the window background, gold blobs, glare, then the menu and screens on translucent panels.

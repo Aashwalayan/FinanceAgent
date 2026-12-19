@@ -165,3 +165,11 @@ input[type=radio],input[type=checkbox]{width:18px;height:18px;padding:0;accent-c
 .opt input[type=text],.opt input:not([type]){display:block;margin-top:10px;width:100%;max-width:340px}
 .accts{list-style:none;margin:10px 0 0;padding:0}
 .accts li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--dusk)}
+
+
+/* Settings */
+.setting{margin-top:28px;max-width:34em}
+.setting h2{margin-bottom:8px}
+.setting .filters{margin:6px 0 10px}
+.setting input[type=number]{width:160px}
+.setting label{display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-weight:600}

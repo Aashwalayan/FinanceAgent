@@ -1,3 +1,6 @@
+import { backupTo } from '../core/backup'
+import { runDetection } from '../core/detect/run'
+import { getAlertSettings, saveAlertSettings, type AlertSettings } from '../core/settings'
 import { BrowserWindow, dialog, ipcMain, type OpenDialogOptions } from 'electron'
 import {
   alertCounts,
@@ -96,6 +99,32 @@ export function registerIpc(db: Db): void {
   ipcMain.handle('dashboard:get', (_event, accountId: unknown): DashboardData =>
     getDashboard(db, Number.isInteger(accountId) ? (accountId as number) : null)
   )
+
+  // Settings. New alert settings are saved, then every payment is checked again with them.
+  ipcMain.handle('settings:get', (): AlertSettings => getAlertSettings(db))
+  ipcMain.handle('settings:save', (_event, settings: unknown) => {
+    if (!saveAlertSettings(db, settings)) return { status: 'invalid' as const }
+    return { status: 'saved' as const, newAlerts: runDetection(db) }
+  })
+  ipcMain.handle('data:backup', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const stamp = new Date().toISOString().slice(0, 10)
+    const options = {
+      title: 'Save a backup copy',
+      defaultPath: `finance-backup-${stamp}.db`,
+      filters: [{ name: 'Backup copy', extensions: ['db'] }]
+    }
+    const pick = win
+      ? await dialog.showSaveDialog(win, options)
+      : await dialog.showSaveDialog(options)
+    if (pick.canceled || !pick.filePath) return { status: 'cancelled' as const }
+    try {
+      backupTo(db, pick.filePath)
+      return { status: 'saved' as const, path: pick.filePath }
+    } catch {
+      return { status: 'error' as const }
+    }
+  })
 
   // Transactions
   ipcMain.handle('transactions:list', (_event, filter: unknown): TxnPage =>

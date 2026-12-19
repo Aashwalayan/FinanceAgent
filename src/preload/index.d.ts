@@ -162,6 +162,11 @@ declare global {
     outPaise: number
   }
 
+  interface AlertSettings {
+    sensitivity: 'quiet' | 'balanced' | 'sensitive'
+    minAmountRupees: number
+  }
+
   interface Window {
     electron: ElectronAPI
     api: {
@@ -170,6 +175,13 @@ declare global {
         target: { accountId: number } | { newName: string }
       ) => Promise<ImportResponse>
       discardImport: () => Promise<boolean>
+      getSettings: () => Promise<AlertSettings>
+      saveSettings: (
+        settings: AlertSettings
+      ) => Promise<{ status: 'saved'; newAlerts: number } | { status: 'invalid' }>
+      backupData: () => Promise<
+        { status: 'saved'; path: string } | { status: 'cancelled' } | { status: 'error' }
+      >
       listAccounts: () => Promise<AccountInfo[]>
       renameAccount: (id: number, name: string) => Promise<boolean>
       importStatement: () => Promise<ImportResponse>
