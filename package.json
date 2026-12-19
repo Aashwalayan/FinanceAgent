@@ -26,7 +26,6 @@
     "@electron-toolkit/utils": "^4.0.0",
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/instrument-sans": "^5.3.1",
-    "better-sqlite3": "^13.2.0",
     "electron-updater": "^6.8.9",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
@@ -34,7 +33,6 @@
     "@electron-toolkit/eslint-config-prettier": "^3.0.1",
     "@electron-toolkit/eslint-config-ts": "^4.0.0",
     "@electron-toolkit/tsconfig": "^2.0.0",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

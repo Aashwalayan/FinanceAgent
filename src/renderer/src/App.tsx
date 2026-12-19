@@ -75,6 +75,7 @@ export default function App(): React.JSX.Element {
         </div>
         {view === 'alerts' && <Alerts />}
         {view === 'payees' && <Payees />}
+        {view === 'settings' && <Settings />}
         {view === 'transactions' && <Transactions key={account ?? 'all'} accountId={account} />}
       </div>
     </div>
