@@ -135,9 +135,12 @@ export function detectAnomalies(
       }
 
       // 6. Same amount paid twice within a few days (not for cash: repeat withdrawals are normal)
-      const dup = cash ? undefined : recentUnattributed.find(
-        (r) => r.amount === t.amountPaise && daysBetween(r.date, t.date) <= opt.duplicateWindowDays
-      )
+      const dup = cash
+        ? undefined
+        : recentUnattributed.find(
+            (r) =>
+              r.amount === t.amountPaise && daysBetween(r.date, t.date) <= opt.duplicateWindowDays
+          )
       if (dup) {
         alerts.push({
           transactionId: t.id,
