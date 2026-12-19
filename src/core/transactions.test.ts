@@ -62,6 +62,7 @@ describe('transactions', () => {
         from: null,
         to: null,
         unnamedOnly: false,
+        accountId: null,
         limit: 50,
         offset: 0
       }

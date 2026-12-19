@@ -3,6 +3,7 @@ import { day, monthLabel, rupees } from '../format'
 
 interface Props {
   go: (view: 'statements' | 'alerts') => void
+  accountId: number | null
 }
 
 // Money in (filled bar) and money out (outlined bar) for each month.
@@ -101,12 +102,12 @@ function Big({
   )
 }
 
-export default function Dashboard({ go }: Props): React.JSX.Element {
+export default function Dashboard({ go, accountId }: Props): React.JSX.Element {
   const [d, setD] = useState<DashboardData | null>(null)
 
   useEffect(() => {
-    window.api.getDashboard().then(setD)
-  }, [])
+    window.api.getDashboard(accountId).then(setD)
+  }, [accountId])
 
   if (d === null) {
     return (

@@ -1,3 +1,4 @@
+import { accountLast4 } from '../accountMatch'
 import { detectBank } from '../banks'
 import { resolveCounterpartyParsed } from '../counterparty'
 import type { Db } from '../db'
@@ -42,7 +43,18 @@ export function importStatement(
     const importId = Number(imp.lastInsertRowid)
 
     if (profile.id !== 'generic') {
-      db.prepare('UPDATE accounts SET bank = COALESCE(bank, ?) WHERE id = ?').run(profile.label, accountId)
+      db.prepare('UPDATE accounts SET bank = COALESCE(bank, ?) WHERE id = ?').run(
+        profile.label,
+        accountId
+      )
+    }
+
+    const last4 = accountLast4(parsed.preamble)
+    if (last4) {
+      db.prepare('UPDATE accounts SET last4 = COALESCE(last4, ?) WHERE id = ?').run(
+        last4,
+        accountId
+      )
     }
 
     const insert = db.prepare(

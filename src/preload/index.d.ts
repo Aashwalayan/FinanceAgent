@@ -13,6 +13,8 @@ declare global {
     warnings: string[]
     alertsCreated: number
     alertsQuieted: number
+    accountId: number
+    accountName: string
   }
 
   interface ImportRecord {
@@ -24,10 +26,42 @@ declare global {
     duplicates: number
   }
 
+  interface AccountVerdict {
+    id: number
+    name: string
+    bank: string | null
+    last4: string | null
+    payments: number
+    from: string | null
+    to: string | null
+    verdict: 'same' | 'different' | 'unsure'
+    reasons: string[]
+  }
+
+  interface AccountChoice {
+    fileName: string
+    bankLabel: string
+    last4: string | null
+    options: AccountVerdict[]
+    suggest: 'new' | number | null
+    suggestedName: string
+  }
+
+  interface AccountInfo {
+    id: number
+    name: string
+    bank: string | null
+    last4: string | null
+    payments: number
+    from: string | null
+    to: string | null
+  }
+
   type ImportResponse =
     | { status: 'cancelled' }
     | { status: 'error'; message: string }
     | { status: 'done'; result: StatementResult }
+    | { status: 'choose'; choice: AccountChoice }
 
   type AlertStatus = 'open' | 'expected' | 'suspicious'
 
@@ -104,6 +138,7 @@ declare global {
     from: string | null
     to: string | null
     unnamedOnly: boolean
+    accountId: number | null
     limit: number
     offset: number
   }
@@ -130,7 +165,13 @@ declare global {
   interface Window {
     electron: ElectronAPI
     api: {
-      getDashboard: () => Promise<DashboardData>
+      getDashboard: (accountId: number | null) => Promise<DashboardData>
+      confirmImport: (
+        target: { accountId: number } | { newName: string }
+      ) => Promise<ImportResponse>
+      discardImport: () => Promise<boolean>
+      listAccounts: () => Promise<AccountInfo[]>
+      renameAccount: (id: number, name: string) => Promise<boolean>
       importStatement: () => Promise<ImportResponse>
       importHistory: () => Promise<ImportRecord[]>
       listAlerts: (status: AlertStatus) => Promise<AlertItem[]>

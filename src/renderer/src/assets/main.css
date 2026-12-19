@@ -153,3 +153,15 @@ input{color-scheme:dark}
 .txn .name{grid-column:2/4;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pager{display:flex;align-items:center;gap:12px;margin-top:18px}
 .pager span{flex:1}
+
+
+/* Accounts */
+input[type=radio],input[type=checkbox]{width:18px;height:18px;padding:0;accent-color:var(--dusk);flex:none}
+.acct-pick{display:flex;flex-direction:column;gap:6px;padding:0 26px 18px;font-weight:600}
+.acct-pick select{width:100%}
+.opt{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:14px 16px;border:2px solid var(--dusk);background:var(--glass);cursor:pointer}
+.opt[data-on=true]{background:color-mix(in srgb,var(--dusk) 22%,transparent)}
+.opt ul{margin:6px 0 0;padding-left:18px}
+.opt input[type=text],.opt input:not([type]){display:block;margin-top:10px;width:100%;max-width:340px}
+.accts{list-style:none;margin:10px 0 0;padding:0}
+.accts li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--dusk)}

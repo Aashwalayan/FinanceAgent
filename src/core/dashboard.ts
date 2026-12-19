@@ -13,7 +13,7 @@ export interface BigPayment {
   date: string // YYYY-MM-DD
   amountPaise: number
   who: string // payee or sender, or a plain description when the statement does not say
-  named: boolean // true when `who` is a real payee or sender name from the statement
+  named: boolean // true when who is a real payee or sender name from the statement
   description: string // the bank's own text for the payment
 }
 
@@ -35,13 +35,16 @@ function monthsBetween(first: string, last: string): string[] {
   const out: string[] = []
   let [y, m] = first.split('-').map(Number)
   const [ly, lm] = last.split('-').map(Number)
+
   while (y < ly || (y === ly && m <= lm)) {
     out.push(`${y}-${String(m).padStart(2, '0')}`)
+
     if (++m > 12) {
       m = 1
       y++
     }
   }
+
   return out
 }
 
@@ -52,26 +55,34 @@ function who(
   direction: 'debit' | 'credit'
 ): string {
   if (name) return name
+
   const mode = profileForBank(bank).parseNarration(description, direction).mode
+
   if (mode === 'atm') return 'ATM withdrawal'
   if (mode === 'cash') return 'Cash deposit'
+
   return direction === 'debit'
     ? 'Payee not shown on the statement'
     : 'Sender not shown on the statement'
 }
 
-function biggest(db: Db, direction: 'debit' | 'credit', limit: number): BigPayment[] {
+function biggest(
+  db: Db,
+  direction: 'debit' | 'credit',
+  limit: number,
+  accountId: number | null
+): BigPayment[] {
   const rows = db
     .prepare(
       `SELECT t.id, t.txn_date, t.amount_paise, t.description, c.display_name AS name, a.bank AS bank
        FROM transactions t
        JOIN accounts a ON a.id = t.account_id
        LEFT JOIN counterparties c ON c.id = t.counterparty_id
-       WHERE t.direction = ?
+       WHERE t.direction = ? AND (? IS NULL OR t.account_id = ?)
        ORDER BY t.amount_paise DESC, t.txn_date DESC, t.id DESC
        LIMIT ?`
     )
-    .all(direction, limit) as unknown as {
+    .all(direction, accountId, accountId, limit) as unknown as {
     id: number
     txn_date: string
     amount_paise: number
@@ -79,6 +90,7 @@ function biggest(db: Db, direction: 'debit' | 'credit', limit: number): BigPayme
     name: string | null
     bank: string | null
   }[]
+
   return rows.map((r) => ({
     id: r.id,
     date: r.txn_date,
@@ -89,15 +101,31 @@ function biggest(db: Db, direction: 'debit' | 'credit', limit: number): BigPayme
   }))
 }
 
-export function getDashboard(db: Db): DashboardData {
+// accountId null means every account together.
+export function getDashboard(db: Db, accountId: number | null = null): DashboardData {
+  const only = accountId === null ? '' : 'WHERE account_id = ?'
+  const args = accountId === null ? [] : [accountId]
+
+  const openAlerts =
+    accountId === null
+      ? alertCounts(db).open
+      : (
+          db
+            .prepare(
+              `SELECT COUNT(*) AS n FROM alerts a JOIN transactions t ON t.id = a.transaction_id
+               WHERE a.status = 'open' AND t.account_id = ?`
+            )
+            .get(accountId) as { n: number }
+        ).n
+
   const totals = db
     .prepare(
       `SELECT COUNT(*) AS n, MIN(txn_date) AS first, MAX(txn_date) AS last,
               COALESCE(SUM(CASE WHEN direction = 'credit' THEN amount_paise END), 0) AS income,
               COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_paise END), 0) AS expense
-       FROM transactions`
+       FROM transactions ${only}`
     )
-    .get() as unknown as {
+    .get(...args) as unknown as {
     n: number
     first: string | null
     last: string | null
@@ -117,21 +145,29 @@ export function getDashboard(db: Db): DashboardData {
       months: [],
       biggestOut: [],
       biggestIn: [],
-      openAlerts: alertCounts(db).open
+      openAlerts
     }
   }
 
   const byMonth = new Map<string, MonthRow>()
+
   const rows = db
     .prepare(
       `SELECT strftime('%Y-%m', txn_date) AS month,
               COALESCE(SUM(CASE WHEN direction = 'credit' THEN amount_paise END), 0) AS income,
               COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_paise END), 0) AS expense
-       FROM transactions GROUP BY month`
+       FROM transactions ${only} GROUP BY month`
     )
-    .all() as unknown as { month: string; income: number; expense: number }[]
-  for (const r of rows)
-    byMonth.set(r.month, { month: r.month, incomePaise: r.income, expensePaise: r.expense })
+    .all(...args) as unknown as { month: string; income: number; expense: number }[]
+
+  for (const r of rows) {
+    byMonth.set(r.month, {
+      month: r.month,
+      incomePaise: r.income,
+      expensePaise: r.expense
+    })
+  }
+
   const months = monthsBetween(totals.first.slice(0, 7), totals.last.slice(0, 7)).map(
     (m) => byMonth.get(m) ?? { month: m, incomePaise: 0, expensePaise: 0 }
   )
@@ -140,12 +176,12 @@ export function getDashboard(db: Db): DashboardData {
   const balances = db
     .prepare(
       `SELECT t.balance_paise AS b FROM transactions t
-       WHERE t.balance_paise IS NOT NULL AND t.id = (
+       WHERE t.balance_paise IS NOT NULL AND (? IS NULL OR t.account_id = ?) AND t.id = (
          SELECT t2.id FROM transactions t2
          WHERE t2.account_id = t.account_id AND t2.balance_paise IS NOT NULL
          ORDER BY t2.txn_date DESC, t2.id DESC LIMIT 1)`
     )
-    .all() as unknown as { b: number }[]
+    .all(accountId, accountId) as unknown as { b: number }[]
 
   return {
     hasData: true,
@@ -156,8 +192,8 @@ export function getDashboard(db: Db): DashboardData {
     incomePaise: totals.income,
     expensePaise: totals.expense,
     months,
-    biggestOut: biggest(db, 'debit', 5),
-    biggestIn: biggest(db, 'credit', 5),
-    openAlerts: alertCounts(db).open
+    biggestOut: biggest(db, 'debit', 5, accountId),
+    biggestIn: biggest(db, 'credit', 5, accountId),
+    openAlerts
   }
 }

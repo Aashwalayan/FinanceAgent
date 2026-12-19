@@ -5,11 +5,19 @@ import type { ImportRecord, ImportResponse } from '../core/service'
 import type { DashboardData } from '../core/dashboard'
 import type { PayeeItem } from '../core/payees'
 import type { TxnFilter, TxnPage } from '../core/transactions'
+import type { AccountInfo } from '../core/accounts'
 
 // The only things the screens are allowed to ask the main process for.
 const api = {
   importStatement: (): Promise<ImportResponse> => ipcRenderer.invoke('statements:import'),
-  getDashboard: (): Promise<DashboardData> => ipcRenderer.invoke('dashboard:get'),
+  getDashboard: (accountId: number | null): Promise<DashboardData> =>
+    ipcRenderer.invoke('dashboard:get', accountId),
+  confirmImport: (target: { accountId: number } | { newName: string }): Promise<ImportResponse> =>
+    ipcRenderer.invoke('statements:confirm', target),
+  discardImport: (): Promise<boolean> => ipcRenderer.invoke('statements:discard'),
+  listAccounts: (): Promise<AccountInfo[]> => ipcRenderer.invoke('accounts:list'),
+  renameAccount: (id: number, name: string): Promise<boolean> =>
+    ipcRenderer.invoke('accounts:rename', id, name),
   importHistory: (): Promise<ImportRecord[]> => ipcRenderer.invoke('statements:history'),
   listAlerts: (status: AlertStatus): Promise<AlertItem[]> =>
     ipcRenderer.invoke('alerts:list', status),

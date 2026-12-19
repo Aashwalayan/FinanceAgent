@@ -10,7 +10,11 @@ const DIRECTIONS: { id: Dir; label: string }[] = [
 ]
 const PAGE = 50
 
-export default function Transactions(): React.JSX.Element {
+export default function Transactions({
+  accountId
+}: {
+  accountId: number | null
+}): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [direction, setDirection] = useState<Dir>('all')
   const [from, setFrom] = useState('')
@@ -32,7 +36,8 @@ export default function Transactions(): React.JSX.Element {
     direction,
     from: from || null,
     to: to || null,
-    unnamedOnly
+    unnamedOnly,
+    accountId
   })
 
   // Any change to the filters goes back to the first page
@@ -52,7 +57,7 @@ export default function Transactions(): React.JSX.Element {
       stale = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, direction, from, to, unnamedOnly, page, tick])
+  }, [query, direction, from, to, unnamedOnly, accountId, page, tick])
 
   const openNaming = async (id: number): Promise<void> => {
     const payees = await window.api.listPayees('')

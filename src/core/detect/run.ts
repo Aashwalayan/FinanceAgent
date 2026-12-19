@@ -7,6 +7,7 @@ import type { TxnRecord } from './types'
 
 interface Row {
   id: number
+  account_id: number
   txn_date: string
   description: string
   amount_paise: number
@@ -34,7 +35,7 @@ export interface DetectionOutcome {
 export function runDetectionDetailed(db: Db, sinceTxnId = 0): DetectionOutcome {
   const rows = db
     .prepare(
-      `SELECT t.id, t.txn_date, t.description, t.amount_paise, t.direction,
+      `SELECT t.id, t.account_id t.txn_date, t.description, t.amount_paise, t.direction,
               t.counterparty_id, c.display_name AS counterparty_name,
               c.trusted AS counterparty_trusted, a.bank AS bank
        FROM transactions t
@@ -63,13 +64,16 @@ export function runDetectionDetailed(db: Db, sinceTxnId = 0): DetectionOutcome {
   const trusted = new Set(
     rows.filter((r) => r.counterparty_trusted === 1).map((r) => r.counterparty_id)
   )
+
   const biggestBefore = new Map<number, number>() // transaction id -> biggest earlier debit
-  const running = new Map<number, number>() // payee id -> biggest debit so far
+  const running = new Map<string, number>() // account + payee -> biggest debit so far
+  const accountOf = new Map(rows.map((r) => [r.id, r.account_id]))
   for (const t of txns) {
     if (t.counterpartyId === null) continue
-    const soFar = running.get(t.counterpartyId)
+    const key = `${accountOf.get(t.id)}:${t.counterpartyId}`
+    const soFar = running.get(key)
     if (soFar !== undefined) biggestBefore.set(t.id, soFar)
-    if (t.direction === 'debit') running.set(t.counterpartyId, Math.max(soFar ?? 0, t.amountPaise))
+    if (t.direction === 'debit') running.set(key, Math.max(soFar ?? 0, t.amountPaise))
   }
 
   const rules = loadQuietRules(db)
@@ -95,7 +99,15 @@ export function runDetectionDetailed(db: Db, sinceTxnId = 0): DetectionOutcome {
     return false
   }
 
-  const drafts = detectAnomalies(txns)
+  // Each account is judged on its own history, so a quiet savings account and a busy current
+  // account don't skew each other's "usual payment".
+  const perAccount = new Map<number, TxnRecord[]>()
+  for (const t of txns) {
+    const id = accountOf.get(t.id)!
+    perAccount.set(id, [...(perAccount.get(id) ?? []), t])
+  }
+  const drafts = [...perAccount.values()].flatMap((group) => detectAnomalies(group))
+
   const find = db.prepare(
     'SELECT id, status, reason FROM alerts WHERE transaction_id = ? AND rule = ?'
   )

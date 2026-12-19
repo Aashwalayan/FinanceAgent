@@ -9,7 +9,8 @@ import {
 } from '../core/alerts'
 import type { Db } from '../core/db'
 import { StatementFormatError } from '../core/import/types'
-import { importFile, listImports, type ImportRecord, type ImportResponse } from '../core/service'
+import { importForChoice, prepareImport, type ImportResponse } from '../core/service'
+import { listAccounts, renameAccount, type AccountInfo } from '../core/accounts'
 import { getDashboard, type DashboardData } from '../core/dashboard'
 import { listPayees, mergePayees, updatePayee, type PayeeItem } from '../core/payees'
 import { writeFileSync } from 'node:fs'
@@ -23,52 +24,103 @@ import {
 
 // The screens ask for things by name; everything real happens here, in the main process.
 export function registerIpc(db: Db): void {
-  // "Add a statement": ask for a file, read it, save the payments, look for unusual ones.
+  // Add a statement: choose a file, read it, and either import it or ask which account it belongs to.
+  // The file path stays in the main process; screens only send the owner's choice.
+  let pending: string | null = null
+
+  const failure = (err: unknown): ImportResponse => ({
+    status: 'error',
+    message:
+      err instanceof StatementFormatError
+        ? err.message
+        : 'That file could not be read. Check that it is an Excel or CSV statement downloaded from your bank.'
+  })
+
   ipcMain.handle('statements:import', async (event): Promise<ImportResponse> => {
     const options: OpenDialogOptions = {
       title: 'Choose a bank statement',
       properties: ['openFile'],
       filters: [{ name: 'Bank statements (Excel or CSV)', extensions: ['xlsx', 'xls', 'csv'] }]
     }
+
     const win = BrowserWindow.fromWebContents(event.sender)
     const pick = win
       ? await dialog.showOpenDialog(win, options)
       : await dialog.showOpenDialog(options)
+
     if (pick.canceled || !pick.filePaths[0]) return { status: 'cancelled' }
 
+    pending = null
+
     try {
-      return { status: 'done', result: importFile(db, pick.filePaths[0]) }
+      const res = prepareImport(db, pick.filePaths[0])
+      if (res.status === 'choose') pending = pick.filePaths[0]
+      return res
     } catch (err) {
-      const message =
-        err instanceof StatementFormatError
-          ? err.message
-          : 'That file could not be read. Check that it is an Excel or CSV statement downloaded from your bank.'
-      return { status: 'error', message }
+      return failure(err)
     }
   })
 
-  ipcMain.handle('statements:history', (): ImportRecord[] => listImports(db))
+  ipcMain.handle('statements:confirm', (_event, target: unknown): ImportResponse => {
+    if (pending === null) return { status: 'error', message: 'Pick the statement again.' }
 
-  ipcMain.handle('dashboard:get', (): DashboardData => getDashboard(db))
+    const path = pending
 
-  // Transactions. The filter is cleaned up by parseTxnFilter, targets are checked by assignPayee.
+    try {
+      const result = importForChoice(db, path, target)
+      if (result === null) {
+        return { status: 'error', message: 'Pick an account or type a name for a new one.' }
+      }
+
+      pending = null
+      return { status: 'done', result }
+    } catch (err) {
+      pending = null
+      return failure(err)
+    }
+  })
+
+  ipcMain.handle('statements:discard', (): boolean => {
+    pending = null
+    return true
+  })
+
+  // Accounts
+  ipcMain.handle('accounts:list', (): AccountInfo[] => listAccounts(db))
+
+  ipcMain.handle('accounts:rename', (_event, id: unknown, name: unknown): boolean =>
+    Number.isInteger(id) ? renameAccount(db, id as number, name) : false
+  )
+
+  // Dashboard
+  ipcMain.handle('dashboard:get', (_event, accountId: unknown): DashboardData =>
+    getDashboard(db, Number.isInteger(accountId) ? (accountId as number) : null)
+  )
+
+  // Transactions
   ipcMain.handle('transactions:list', (_event, filter: unknown): TxnPage =>
     listTransactions(db, parseTxnFilter(filter))
   )
+
   ipcMain.handle('transactions:assign', (_event, id: unknown, target: unknown): boolean =>
     Number.isInteger(id) ? assignPayee(db, id as number, target) : false
   )
+
   ipcMain.handle('transactions:export', async (event, filter: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender)
+
     const options = {
       title: 'Save payments as CSV',
       defaultPath: 'payments.csv',
       filters: [{ name: 'CSV (opens in Excel)', extensions: ['csv'] }]
     }
+
     const pick = win
       ? await dialog.showSaveDialog(win, options)
       : await dialog.showSaveDialog(options)
+
     if (pick.canceled || !pick.filePath) return { status: 'cancelled' as const }
+
     try {
       writeFileSync(pick.filePath, exportCsv(db, parseTxnFilter(filter)), 'utf8')
       return { status: 'saved' as const, path: pick.filePath }
@@ -77,22 +129,26 @@ export function registerIpc(db: Db): void {
     }
   })
 
-  // Payees. Values from the screens are checked inside updatePayee and mergePayees.
+  // Payees
   ipcMain.handle('payees:list', (_event, query: unknown): PayeeItem[] =>
     listPayees(db, typeof query === 'string' ? query.slice(0, 80) : '')
   )
+
   ipcMain.handle('payees:update', (_event, id: unknown, patch: unknown): boolean =>
     Number.isInteger(id) ? updatePayee(db, id as number, patch) : false
   )
+
   ipcMain.handle('payees:merge', (_event, fromId: unknown, intoId: unknown): boolean =>
     mergePayees(db, fromId as number, intoId as number)
   )
 
-  // Alerts. Values from the screens are checked before they touch the database.
+  // Alerts
   ipcMain.handle('alerts:list', (_event, status: unknown): AlertItem[] =>
     listAlerts(db, parseStatus(status) ?? undefined)
   )
+
   ipcMain.handle('alerts:counts', (): AlertCounts => alertCounts(db))
+
   ipcMain.handle('alerts:set-status', (_event, id: unknown, status: unknown): boolean => {
     const next = parseStatus(status)
     if (!Number.isInteger(id) || next === null) return false

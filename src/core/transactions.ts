@@ -9,6 +9,7 @@ export interface TxnFilter {
   from: string | null // YYYY-MM-DD, inclusive
   to: string | null // YYYY-MM-DD, inclusive
   unnamedOnly: boolean // only payments with no payee
+  accountId: number | null // only this account
   limit: number
   offset: number
 }
@@ -45,6 +46,7 @@ export function parseTxnFilter(value: unknown): TxnFilter {
     from: date(o.from),
     to: date(o.to),
     unnamedOnly: o.unnamedOnly === true,
+    accountId: Number.isInteger(o.accountId) ? (o.accountId as number) : null,
     limit: int(o.limit, 50, 1, 200),
     offset: int(o.offset, 0, 0, 1_000_000_000)
   }
@@ -81,6 +83,12 @@ function whereFor(f: TxnFilter): { sql: string; params: (string | number)[] } {
     params.push(f.to)
   }
   if (f.unnamedOnly) parts.push('t.counterparty_id IS NULL')
+
+  if (f.accountId !== null) {
+    parts.push('t.account_id = ?')
+    params.push(f.accountId)
+  }
+
   return { sql: parts.length ? 'WHERE ' + parts.join(' AND ') : '', params }
 }
 
