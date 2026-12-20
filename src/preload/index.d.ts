@@ -167,6 +167,19 @@ declare global {
     minAmountRupees: number
   }
 
+  interface LicenseStatus {
+    state: 'trial' | 'trial_ended' | 'full' | 'subscribed' | 'grace' | 'lapsed'
+    canAddStatements: boolean
+    ai: boolean
+    maxAccounts: number | null
+    trial: { daysLeft: number; importsLeft: number } | null
+    banner: boolean
+    message: string
+  }
+
+  type AddKeyResult =
+    { status: 'ok'; license: LicenseStatus } | { status: 'invalid' } | { status: 'expired' }
+
   interface Window {
     electron: ElectronAPI
     api: {
@@ -175,6 +188,8 @@ declare global {
         target: { accountId: number } | { newName: string }
       ) => Promise<ImportResponse>
       discardImport: () => Promise<boolean>
+      getLicense: () => Promise<LicenseStatus>
+      addLicenseKey: (key: string) => Promise<AddKeyResult>  
       getSettings: () => Promise<AlertSettings>
       saveSettings: (
         settings: AlertSettings

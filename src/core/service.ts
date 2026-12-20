@@ -11,6 +11,7 @@ import type { Db } from './db'
 import { runDetectionDetailed } from './detect/run'
 import { importStatement } from './import/importStatement'
 import { readSheetRows } from './import/readFile'
+import { importBlockedReason } from './license'
 
 // What the screens need to know after a statement is added.
 export interface StatementResult {
@@ -113,6 +114,8 @@ function suggestedName(c: StatementCheck): string {
 
 // Read a statement and either add it to the account it clearly belongs to, or ask which account.
 export function prepareImport(db: Db, path: string): ImportResponse {
+  const blocked = importBlockedReason(db, false)
+  if (blocked) return { status: 'error', message: blocked }
   const check = inspectStatement(readSheetRows(path))
   const m = matchAccount(db, check)
   if (m.kind === 'use') return { status: 'done', result: importFile(db, path, m.accountId) }

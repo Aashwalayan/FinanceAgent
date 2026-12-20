@@ -24,6 +24,7 @@ export default function App(): React.JSX.Element {
   const [view, setView] = useState<View>('dashboard')
   const [accounts, setAccounts] = useState<AccountInfo[]>([])
   const [account, setAccount] = useState<number | null>(null) // null = every account together
+  const [license, setLicense] = useState<LicenseStatus | null>(null)
 
   const refreshAccounts = useCallback((): void => {
     window.api.listAccounts().then((list) => {
@@ -32,6 +33,11 @@ export default function App(): React.JSX.Element {
     })
   }, [])
   useEffect(refreshAccounts, [refreshAccounts])
+
+  // Checked again whenever you move between screens, so a new key or a used-up trial shows at once
+  useEffect(() => {
+    window.api.getLicense().then(setLicense)
+  }, [view])
 
   return (
     <div className="shell">
@@ -65,6 +71,16 @@ export default function App(): React.JSX.Element {
         />
       </nav>
       <div className="main">
+        {license?.banner && (
+          <div className="banner" role="status">
+            <span>{license.message}</span>
+            {view !== 'settings' && (
+              <button className="btn ghost" onClick={() => setView('settings')}>
+                Enter license key
+              </button>
+            )}
+          </div>
+        )}
         {/* Dashboard and Alerts load fresh each time you open them. Statements stays mounted so
             the last result is still there when you come back. */}
         {view === 'dashboard' && (

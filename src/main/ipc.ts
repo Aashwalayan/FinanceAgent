@@ -24,6 +24,7 @@ import {
   parseTxnFilter,
   type TxnPage
 } from '../core/transactions'
+import { addLicenseKey, getLicenseStatus, importBlockedReason } from '../core/license'
 
 // The screens ask for things by name; everything real happens here, in the main process.
 export function registerIpc(db: Db): void {
@@ -68,7 +69,12 @@ export function registerIpc(db: Db): void {
     if (pending === null) return { status: 'error', message: 'Pick the statement again.' }
 
     const path = pending
-
+    const wantsNew =
+      typeof target === 'object' &&
+      target !== null &&
+      typeof (target as { newName?: unknown }).newName === 'string'
+    const blocked = importBlockedReason(db, wantsNew)
+    if (blocked) return { status: 'error', message: blocked }
     try {
       const result = importForChoice(db, path, target)
       if (result === null) {
@@ -98,6 +104,14 @@ export function registerIpc(db: Db): void {
   // Dashboard
   ipcMain.handle('dashboard:get', (_event, accountId: unknown): DashboardData =>
     getDashboard(db, Number.isInteger(accountId) ? (accountId as number) : null)
+  )
+
+  // License. A key is checked here, in the main process, so the screens cannot fake one.
+  ipcMain.handle('license:get', () => getLicenseStatus(db))
+  ipcMain.handle('license:add', (_event, key: unknown) =>
+    typeof key === 'string' && key.length < 2000
+      ? addLicenseKey(db, key)
+      : { status: 'invalid' as const }
   )
 
   // Settings. New alert settings are saved, then every payment is checked again with them.

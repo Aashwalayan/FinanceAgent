@@ -24,6 +24,13 @@ export default function Settings(): React.JSX.Element {
   const [minimum, setMinimum] = useState('1000')
   const [note, setNote] = useState<string | null>(null)
   const [backupNote, setBackupNote] = useState<string | null>(null)
+  const [license, setLicense] = useState<LicenseStatus | null>(null)
+  const [keyText, setKeyText] = useState('')
+  const [keyNote, setKeyNote] = useState<string | null>(null)
+
+  useEffect(() => {
+    window.api.getLicense().then(setLicense)
+  }, [])
 
   useEffect(() => {
     window.api.getSettings().then((s) => {
@@ -51,6 +58,21 @@ export default function Settings(): React.JSX.Element {
     )
   }
 
+  const activate = async (): Promise<void> => {
+    const r = await window.api.addLicenseKey(keyText)
+    if (r.status === 'ok') {
+      setLicense(r.license)
+      setKeyText('')
+      setKeyNote('License key accepted. Thank you.')
+    } else {
+      setKeyNote(
+        r.status === 'expired'
+          ? 'That key ended some time ago. Ask us for a current one.'
+          : 'That key was not recognised. Check that you copied all of it, with no extra characters.'
+      )
+    }
+  }
+
   const backup = async (): Promise<void> => {
     const r = await window.api.backupData()
     setBackupNote(
@@ -69,6 +91,34 @@ export default function Settings(): React.JSX.Element {
         Choose how easily the app raises an alert. An alert is only a prompt to look, so this is
         about how many prompts you want.
       </p>
+
+      <section className="setting">
+        <h2>License</h2>
+        <p>{license ? license.message : ''}</p>
+        {license?.state === 'trial' || license?.state === 'trial_ended' ? (
+          <p className="muted">
+            The trial lasts 14 days and 5 statements, and covers 2 accounts. After that you can
+            still look at everything and export it, but not add new statements.
+          </p>
+        ) : null}
+        <label>
+          License key
+          <input
+            className="keybox"
+            value={keyText}
+            placeholder="Paste your key here"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => setKeyText(e.target.value)}
+          />
+        </label>
+        <div className="tools">
+          <button className="btn" disabled={!keyText.trim()} onClick={() => void activate()}>
+            Activate
+          </button>
+        </div>
+        {keyNote && <p className="muted">{keyNote}</p>}
+      </section>
 
       <section className="setting">
         <h2>How many alerts</h2>
