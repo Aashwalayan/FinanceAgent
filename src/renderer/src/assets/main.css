@@ -178,3 +178,10 @@ input[type=radio],input[type=checkbox]{width:18px;height:18px;padding:0;accent-c
 /* License */
 .banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 12px;padding:12px 18px;border:2px solid var(--dusk);background:var(--glass);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .keybox{width:100%;max-width:420px;font:12px Consolas,'Courier New',monospace}
+
+
+/* AI explanations */
+.insight{margin:12px 0 0;max-width:40em}
+.insight p{margin:0 0 8px}
+.insight ul{margin:0 0 8px;padding-left:20px}
+.setting label.check{flex-direction:row;align-items:center}

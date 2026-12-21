@@ -32,11 +32,91 @@ function quietNote(q: NonNullable<AlertItem['quiet']>, payee: string | null): st
   return `Later payments the statement does not name, up to ${upTo}, will stay quiet. That covers any payee, so only keep this if you recognise the payment.`
 }
 
+const AI_MESSAGES: Record<string, string> = {
+  not_subscribed: 'AI explanations are part of the subscription.',
+  unavailable: 'The explanation could not be fetched right now. The alert above still stands.'
+}
+
+// An AI-written explanation, asked for per alert. It only restates what the rules found.
+function AiExplain({ a }: { a: AlertItem }): React.JSX.Element {
+  const [insight, setInsight] = useState<Insight | null>(a.insight)
+  const [asking, setAsking] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [needsConsent, setNeedsConsent] = useState(false)
+
+  const ask = async (): Promise<void> => {
+    setAsking(true)
+    setNote(null)
+    const r = await window.api.requestInsight(a.id)
+    setAsking(false)
+    if (r.status === 'ok') {
+      setInsight(r.insight)
+      setNeedsConsent(false)
+    } else if (r.status === 'consent') setNeedsConsent(true)
+    else if (r.status === 'limit')
+      setNote(
+        `You have used this month's AI explanations.${r.resetsOn ? ' They reset on ' + day(r.resetsOn) + '.' : ''}`
+      )
+    else setNote(AI_MESSAGES[r.status])
+  }
+
+  const allow = async (): Promise<void> => {
+    await window.api.setAiConsent(true)
+    await ask()
+  }
+
+  if (insight) {
+    return (
+      <div className="insight">
+        <p>{insight.summary}</p>
+        {insight.checks.length > 0 && (
+          <ul>
+            {insight.checks.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        )}
+        <p className="muted">
+          AI-written from a few numbers about this payment. The alert itself comes from fixed rules.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div className="insight">
+      {needsConsent ? (
+        <div className="confirm">
+          <p>
+            To explain this, a few numbers about the payment (the amount, how it compares with the
+            usual, and the kind of payee) are sent to our service. Names, the bank&apos;s text and
+            account details are never sent. You can turn this off in Settings.
+          </p>
+          <div className="tools">
+            <button className="btn ghost" disabled={asking} onClick={() => void allow()}>
+              Allow and explain
+            </button>
+            <button className="btn ghost" onClick={() => setNeedsConsent(false)}>
+              Not now
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button className="btn ghost" disabled={asking} onClick={() => void ask()}>
+          {asking ? 'Asking...' : 'Explain with AI'}
+        </button>
+      )}
+      {note && <p className="muted">{note}</p>}
+    </div>
+  )
+}
+
 function AlertCard({
   a,
+  ai,
   onDecide
 }: {
   a: AlertItem
+  ai: boolean
   onDecide: (id: number, s: AlertStatus) => void
 }): React.JSX.Element {
   return (
@@ -65,6 +145,8 @@ function AlertCard({
       {a.status === 'expected' && a.quiet && (
         <p className="quiet">{quietNote(a.quiet, a.counterparty)}</p>
       )}
+
+      {(ai || a.insight) && <AiExplain a={a} />}
 
       <SlideGroup
         className="decide"
@@ -95,6 +177,11 @@ export default function Alerts(): React.JSX.Element {
       stale = true
     }
   }, [filter, tick])
+  const [ai, setAi] = useState(false) // the subscription includes AI explanations
+
+  useEffect(() => {
+    window.api.getLicense().then((l) => setAi(l.ai))
+  }, [])
 
   const decide = async (id: number, status: AlertStatus): Promise<void> => {
     await window.api.setAlertStatus(id, status)
@@ -121,7 +208,7 @@ export default function Alerts(): React.JSX.Element {
       {items !== null && items.length === 0 && <p className="empty">{EMPTY[filter]}</p>}
       <ul className="alerts">
         {items?.map((a) => (
-          <AlertCard key={a.id} a={a} onDecide={decide} />
+          <AlertCard key={a.id} a={a} ai={ai} onDecide={decide} />
         ))}
       </ul>
     </main>

@@ -78,6 +78,7 @@ declare global {
     description: string
     counterparty: string | null
     quiet: { scope: 'payee' | 'cash' | 'unnamed'; limitPaise: number } | null
+    insight: Insights | null
   }
 
   interface AlertCounts {
@@ -167,6 +168,18 @@ declare global {
     minAmountRupees: number
   }
 
+  interface Insight {
+    summary: string
+    checks: string[]
+  }
+
+  type InsightResult =
+    | { status: 'ok'; insight: Insight; cached: boolean }
+    | { status: 'consent' }
+    | { status: 'not_subscribed' }
+    | { status: 'limit'; resetsOn: string | null }
+    | { status: 'unavailable' }
+
   interface LicenseStatus {
     state: 'trial' | 'trial_ended' | 'full' | 'subscribed' | 'grace' | 'lapsed'
     canAddStatements: boolean
@@ -188,8 +201,11 @@ declare global {
         target: { accountId: number } | { newName: string }
       ) => Promise<ImportResponse>
       discardImport: () => Promise<boolean>
+      aiConsent: () => Promise<boolean>
+      setAiConsent: (on: boolean) => Promise<boolean>
+      requestInsight: (alertId: number) => Promise<InsightResult>
       getLicense: () => Promise<LicenseStatus>
-      addLicenseKey: (key: string) => Promise<AddKeyResult>  
+      addLicenseKey: (key: string) => Promise<AddKeyResult>
       getSettings: () => Promise<AlertSettings>
       saveSettings: (
         settings: AlertSettings

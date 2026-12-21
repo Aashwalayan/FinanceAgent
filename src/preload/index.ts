@@ -8,6 +8,7 @@ import type { PayeeItem } from '../core/payees'
 import type { TxnFilter, TxnPage } from '../core/transactions'
 import type { AccountInfo } from '../core/accounts'
 import type { AddKeyResult, LicenseStatus } from '../core/license'
+import type { InsightResult } from '../core/insights'
 
 // The only things the screens are allowed to ask the main process for.
 const api = {
@@ -17,6 +18,10 @@ const api = {
   confirmImport: (target: { accountId: number } | { newName: string }): Promise<ImportResponse> =>
     ipcRenderer.invoke('statements:confirm', target),
   discardImport: (): Promise<boolean> => ipcRenderer.invoke('statements:discard'),
+  aiConsent: (): Promise<boolean> => ipcRenderer.invoke('insights:consent'),
+  setAiConsent: (on: boolean): Promise<boolean> => ipcRenderer.invoke('insights:set-consent', on),
+  requestInsight: (alertId: number): Promise<InsightResult> =>
+    ipcRenderer.invoke('insights:request', alertId),
   getLicense: (): Promise<LicenseStatus> => ipcRenderer.invoke('license:get'),
   addLicenseKey: (key: string): Promise<AddKeyResult> => ipcRenderer.invoke('license:add', key),
   getSettings: (): Promise<AlertSettings> => ipcRenderer.invoke('settings:get'),

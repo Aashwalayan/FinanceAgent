@@ -27,9 +27,11 @@ export default function Settings(): React.JSX.Element {
   const [license, setLicense] = useState<LicenseStatus | null>(null)
   const [keyText, setKeyText] = useState('')
   const [keyNote, setKeyNote] = useState<string | null>(null)
+  const [aiOn, setAiOn] = useState(false)
 
   useEffect(() => {
     window.api.getLicense().then(setLicense)
+    window.api.aiConsent().then(setAiOn)
   }, [])
 
   useEffect(() => {
@@ -119,6 +121,26 @@ export default function Settings(): React.JSX.Element {
         </div>
         {keyNote && <p className="muted">{keyNote}</p>}
       </section>
+
+      {license?.ai && (
+        <section className="setting">
+          <h2>AI explanations</h2>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={aiOn}
+              onChange={(e) => window.api.setAiConsent(e.target.checked).then(setAiOn)}
+            />
+            Allow AI explanations for alerts
+          </label>
+          <p className="muted">
+            When you ask for one, a few numbers about that payment (the amount, how it compares with
+            the usual, and the kind of payee) are sent to our service. Names, the bank&apos;s text
+            and account details are never sent. The alert itself always comes from fixed rules; the
+            AI only puts it into words.
+          </p>
+        </section>
+      )}
 
       <section className="setting">
         <h2>How many alerts</h2>

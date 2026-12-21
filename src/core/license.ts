@@ -247,6 +247,19 @@ export function importBlockedReason(
   return null
 }
 
+// The subscription key to present to the AI service: the genuine one that ends latest, as long as it
+// has not ended. Null if there is none.
+export function activeSubscriptionKey(db: Db, opts: Options = {}): string | null {
+  const today = effectiveToday(db, opts.today ?? todayISO())
+  let best: { key: string; expires: string } | null = null
+  for (const k of storedKeys(db)) {
+    const p = verifyLicense(k, opts.publicKey ?? PUBLIC_KEY_PEM)
+    if (p === null || p.tier !== 'subscription' || p.expires === null || today > p.expires) continue
+    if (best === null || p.expires > best.expires) best = { key: k, expires: p.expires }
+  }
+  return best ? best.key : null
+}
+
 export type AddKeyResult =
   { status: 'ok'; license: LicenseStatus } | { status: 'invalid' } | { status: 'expired' }
 

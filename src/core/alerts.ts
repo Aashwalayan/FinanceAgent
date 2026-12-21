@@ -1,5 +1,6 @@
 import type { Db } from './db'
 import { forgetAlert, learnFromAlert, limitFor, type QuietScope } from './quiet'
+import type { Insight } from './insightFacts'
 
 export type AlertStatus = 'open' | 'expected' | 'suspicious'
 
@@ -10,13 +11,15 @@ export interface AlertItem {
   reason: string
   status: AlertStatus
   createdAt: string
-  date: string // payment date, YYYY-MM-DD
+  date: string
   amountPaise: number
   direction: 'debit' | 'credit'
-  description: string // the bank's own text for the payment
+  description: string
   counterparty: string | null
   // Set on an alert marked Expected that now quiets later payments like it
   quiet: { scope: QuietScope; limitPaise: number } | null
+  // An AI-written explanation, if the owner asked for one earlier
+  insight: Insight | null
 }
 
 export interface AlertCounts {
@@ -32,17 +35,31 @@ export function parseStatus(value: unknown): AlertStatus | null {
   return typeof value === 'string' && STATUSES.includes(value) ? (value as AlertStatus) : null
 }
 
+function parseInsight(summary: string, checksJson: string | null): Insight {
+  let checks: string[] = []
+  try {
+    const v = JSON.parse(checksJson ?? '[]')
+    if (Array.isArray(v)) checks = v.filter((c): c is string => typeof c === 'string')
+  } catch {
+    // keep the summary even if the list is unreadable
+  }
+  return { summary, checks }
+}
+
 // Most serious first, then newest payment first.
 export function listAlerts(db: Db, status?: AlertStatus): AlertItem[] {
   const rows = db
     .prepare(
       `SELECT a.id, a.rule, a.severity, a.reason, a.status, a.created_at,
               t.txn_date, t.amount_paise, t.direction, t.description,
-              c.display_name AS counterparty, q.scope AS quiet_scope, q.max_amount_paise AS quiet_max
+              c.display_name AS counterparty, q.scope AS quiet_scope,
+              q.max_amount_paise AS quiet_max,
+              i.summary AS insight_summary, i.checks_json AS insight_checks
        FROM alerts a
        JOIN transactions t ON t.id = a.transaction_id
        LEFT JOIN counterparties c ON c.id = t.counterparty_id
        LEFT JOIN quiet_rules q ON q.source_alert_id = a.id
+       LEFT JOIN alert_insights i ON i.alert_id = a.id
        WHERE (? IS NULL OR a.status = ?)
        ORDER BY CASE a.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, t.txn_date DESC, a.id DESC`
     )
@@ -60,7 +77,10 @@ export function listAlerts(db: Db, status?: AlertStatus): AlertItem[] {
     counterparty: string | null
     quiet_scope: QuietScope | null
     quiet_max: number | null
+    insight_summary: string | null
+    insight_checks: string | null
   }[]
+
   return rows.map((r) => ({
     id: r.id,
     rule: r.rule,
@@ -76,7 +96,8 @@ export function listAlerts(db: Db, status?: AlertStatus): AlertItem[] {
     quiet:
       r.quiet_scope !== null && r.quiet_max !== null
         ? { scope: r.quiet_scope, limitPaise: limitFor(r.quiet_scope, r.quiet_max) }
-        : null
+        : null,
+    insight: r.insight_summary === null ? null : parseInsight(r.insight_summary, r.insight_checks)
   }))
 }
 

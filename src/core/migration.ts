@@ -94,5 +94,15 @@ export const MIGRATIONS: string[] = [
   );
 
   CREATE INDEX idx_quiet_payee ON quiet_rules (counterparty_id);
+  `,
+
+  // 3: AI explanations kept so asking again costs nothing
+  `
+  CREATE TABLE alert_insights (
+    alert_id INTEGER PRIMARY KEY REFERENCES alerts(id),
+    summary TEXT NOT NULL,
+    checks_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
   `
 ]

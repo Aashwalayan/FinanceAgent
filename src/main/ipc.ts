@@ -25,6 +25,8 @@ import {
   type TxnPage
 } from '../core/transactions'
 import { addLicenseKey, getLicenseStatus, importBlockedReason } from '../core/license'
+import { INSIGHTS_URL } from '../core/insightsConfig'
+import { aiConsent, requestInsight, setAiConsent, type InsightResult } from '../core/insights'
 
 // The screens ask for things by name; everything real happens here, in the main process.
 export function registerIpc(db: Db): void {
@@ -112,6 +114,19 @@ export function registerIpc(db: Db): void {
     typeof key === 'string' && key.length < 2000
       ? addLicenseKey(db, key)
       : { status: 'invalid' as const }
+  )
+
+  // AI insights. Whether to allow them, and asking for one explanation. The service address comes
+  // from the app's config (or INSIGHTS_URL for local testing); the screens cannot change it.
+  ipcMain.handle('insights:consent', (): boolean => aiConsent(db))
+  ipcMain.handle('insights:set-consent', (_event, on: unknown): boolean => {
+    setAiConsent(db, on === true)
+    return aiConsent(db)
+  })
+  ipcMain.handle('insights:request', (_event, alertId: unknown): Promise<InsightResult> =>
+    Number.isInteger(alertId)
+      ? requestInsight(db, alertId as number, { url: process.env.INSIGHTS_URL || INSIGHTS_URL })
+      : Promise.resolve({ status: 'unavailable' as const })
   )
 
   // Settings. New alert settings are saved, then every payment is checked again with them.
