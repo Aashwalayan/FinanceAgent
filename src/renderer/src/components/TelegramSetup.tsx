@@ -26,9 +26,11 @@ export default function TelegramSetup(): React.JSX.Element {
     if (r.status === 'ok') setToken('')
     else
       setNote(
-        r.status === 'invalid_token'
-          ? 'Telegram did not accept that token. Copy it again from BotFather, all of it.'
-          : 'Could not reach Telegram. Check the internet connection and try again.'
+        r.status === 'bad_format'
+          ? 'That does not look like a bot token. It should look like 123456789:AAH... (numbers, a colon, then letters and numbers). Copy the whole line from BotFather.'
+          : r.status === 'rejected'
+            ? 'Telegram says that token is not valid. It may be mistyped or replaced. In BotFather, send /mybots, choose your bot, then API Token, and copy the current one.'
+            : 'Could not reach Telegram. Check the internet connection and try again.'
       )
     refresh()
   }

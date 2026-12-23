@@ -179,7 +179,8 @@ declare global {
 
   type TelegramConnectResult =
     | { status: 'ok'; bot: string; code: string }
-    | { status: 'invalid_token' }
+    | { status: 'bad_format' }
+    | { status: 'rejected' }
     | { status: 'unreachable' }
 
   interface Insight {

@@ -5,7 +5,7 @@ import { runDetection } from '../detect/run'
 import { seedDemoData } from '../seed'
 import { telegramApi, TelegramError, type Button, type TgApi, type TgUpdate } from './api'
 import { maybeSendWeeklySummary, notifyNewAlerts, processUpdate, runPoller } from './bot'
-import { TelegramHub } from './hub'
+import { cleanToken, TelegramHub } from './hub'
 import { getTelegram, linkChat, saveConnection, setAlertsOn, setWeeklyOn } from './state'
 import { buildWeeklySummary, mondayOnOrBefore } from './summary'
 
@@ -387,6 +387,19 @@ describe('the hub', () => {
   }
   const TOKEN = '123456789:AAHabcdefghijklmnopqrstuvwxyz012345'
 
+  it('takes the token out of the usual copy mistakes', () => {
+    const forms = [
+      TOKEN,
+      `  ${TOKEN}\n`,
+      `"${TOKEN}"`,
+      `bot${TOKEN}`,
+      `https://api.telegram.org/bot${TOKEN}/getMe`,
+      `${TOKEN.slice(0, 15)} ${TOKEN.slice(15)}`, // a space or line break in the middle
+      `${TOKEN.slice(0, 10)}\n${TOKEN.slice(10)}`
+    ]
+    for (const f of forms) expect(cleanToken(f)).toBe(TOKEN)
+  })
+
   it('connects a bot, stores the token protected, and waits for the code', async () => {
     const db = openDb(':memory:')
     const hub = hubWith(fakeApi(), db)
@@ -402,7 +415,7 @@ describe('the hub', () => {
 
   it('rejects a badly formed token, a token Telegram refuses, and an unreachable Telegram', async () => {
     const hub = hubWith(fakeApi())
-    expect(await hub.connect('not a token')).toEqual({ status: 'invalid_token' })
+    expect(await hub.connect('not a token')).toEqual({ status: 'bad_format' })
     const refused = hubWith(
       fakeApi({
         getMe: async () => {
@@ -410,7 +423,7 @@ describe('the hub', () => {
         }
       })
     )
-    expect(await refused.connect(TOKEN)).toEqual({ status: 'invalid_token' })
+    expect(await refused.connect(TOKEN)).toEqual({ status: 'rejected' })
     const offline = hubWith(
       fakeApi({
         getMe: async () => {

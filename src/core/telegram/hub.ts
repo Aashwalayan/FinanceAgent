@@ -22,7 +22,8 @@ export interface TelegramStatus {
 
 export type ConnectResult =
   | { status: 'ok'; bot: string; code: string }
-  | { status: 'invalid_token' }
+  | { status: 'bad_format' } // not shaped like a bot token at all
+  | { status: 'rejected' } // shaped right, but Telegram says it is not a valid token
   | { status: 'unreachable' }
 
 // What the hub needs from outside. The main process supplies the Electron-specific parts
@@ -38,6 +39,18 @@ export interface HubDeps {
 
 // A real bot token looks like 123456789:AAH... (numbers, a colon, then letters, digits, _ and -)
 const TOKEN = /^\d{5,15}:[A-Za-z0-9_-]{20,60}$/
+
+// People paste the token in many forms: with spaces or a line break in the middle, in quotes, with
+// "bot" in front, or as a whole https://api.telegram.org/bot.../getMe address. Take the token out.
+export function cleanToken(input: string): string {
+  let t = input.trim()
+  const url = /api\.telegram\.org\/bot([^/\s]+)/i.exec(t)
+  if (url) t = url[1]
+  return t
+    .replace(/\s+/g, '')
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/^bot(?=\d)/i, '')
+}
 
 // Owns the connection to Telegram while the app is open: listens for the owner's replies, sends
 // new alerts, and sends the Monday summary.
@@ -84,8 +97,8 @@ export class TelegramHub {
   }
 
   async connect(token: string): Promise<ConnectResult> {
-    const clean = token.trim()
-    if (!TOKEN.test(clean)) return { status: 'invalid_token' }
+    const clean = cleanToken(token)
+    if (!TOKEN.test(clean)) return { status: 'bad_format' }
     const api = this.d.makeApi(clean)
     let username: string
     try {
@@ -93,7 +106,7 @@ export class TelegramHub {
       await api.deleteWebhook().catch(() => undefined) // a leftover webhook would block listening
     } catch (e) {
       return e instanceof TelegramError && (e.code === 401 || e.code === 404)
-        ? { status: 'invalid_token' }
+        ? { status: 'rejected' }
         : { status: 'unreachable' }
     }
     const code = saveConnection(this.d.db, this.d.protect(clean), username)

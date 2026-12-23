@@ -137,7 +137,7 @@ export function registerIpc(db: Db, hub: TelegramHub): void {
   ipcMain.handle('telegram:connect', (_event, token: unknown) =>
     typeof token === 'string' && token.length < 200
       ? hub.connect(token)
-      : Promise.resolve({ status: 'invalid_token' as const })
+      : Promise.resolve({ status: 'bad_format' as const })
   )
   ipcMain.handle('telegram:new-code', (): string | null => hub.newCode())
   ipcMain.handle('telegram:disconnect', (): boolean => {
