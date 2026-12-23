@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import SlideGroup from '../components/SlideGroup'
+import TelegramSetup from '../components/TelegramSetup'
 
 type Level = AlertSettings['sensitivity']
 
@@ -141,6 +142,8 @@ export default function Settings(): React.JSX.Element {
           </p>
         </section>
       )}
+
+      <TelegramSetup />
 
       <section className="setting">
         <h2>How many alerts</h2>

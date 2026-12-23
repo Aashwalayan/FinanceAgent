@@ -168,6 +168,20 @@ declare global {
     minAmountRupees: number
   }
 
+  interface TelegramStatus {
+    state: 'off' | 'waiting' | 'linked'
+    bot: string | null
+    code: string | null
+    alerts: boolean
+    weekly: boolean
+    problem: string | null
+  }
+
+  type TelegramConnectResult =
+    | { status: 'ok'; bot: string; code: string }
+    | { status: 'invalid_token' }
+    | { status: 'unreachable' }
+
   interface Insight {
     summary: string
     checks: string[]
@@ -201,6 +215,12 @@ declare global {
         target: { accountId: number } | { newName: string }
       ) => Promise<ImportResponse>
       discardImport: () => Promise<boolean>
+      telegramStatus: () => Promise<TelegramStatus>
+      telegramConnect: (token: string) => Promise<TelegramConnectResult>
+      telegramNewCode: () => Promise<string | null>
+      telegramDisconnect: () => Promise<boolean>
+      telegramSet: (o: { alerts?: boolean; weekly?: boolean }) => Promise<TelegramStatus>
+      telegramTest: () => Promise<'sent' | 'not_linked' | 'failed'>
       aiConsent: () => Promise<boolean>
       setAiConsent: (on: boolean) => Promise<boolean>
       requestInsight: (alertId: number) => Promise<InsightResult>

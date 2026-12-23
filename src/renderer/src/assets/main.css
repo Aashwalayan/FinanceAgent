@@ -185,3 +185,10 @@ input[type=radio],input[type=checkbox]{width:18px;height:18px;padding:0;accent-c
 .insight p{margin:0 0 8px}
 .insight ul{margin:0 0 8px;padding-left:20px}
 .setting label.check{flex-direction:row;align-items:center}
+
+
+/* Telegram */
+.steps{margin:8px 0 12px;padding-left:20px}
+.steps li{margin-bottom:6px}
+.code{display:inline-block;padding:4px 12px;border:2px solid var(--dusk);font:600 22px Consolas,'Courier New',monospace;letter-spacing:.12em}
+.setting .tgtoken{width:100%;max-width:420px;font:12px Consolas,'Courier New',monospace}

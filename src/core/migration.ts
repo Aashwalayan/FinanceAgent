@@ -102,7 +102,13 @@ export const MIGRATIONS: string[] = [
     alert_id INTEGER PRIMARY KEY REFERENCES alerts(id),
     summary TEXT NOT NULL,
     checks_json TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  `,
+
+  // 4: which alerts have already been sent to the owner's phone
+  `
+  ALTER TABLE alerts ADD COLUMN notified INTEGER NOT NULL DEFAULT 0;
+  UPDATE alerts SET notified = 1;
   `
 ]

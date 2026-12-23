@@ -9,6 +9,7 @@ import type { TxnFilter, TxnPage } from '../core/transactions'
 import type { AccountInfo } from '../core/accounts'
 import type { AddKeyResult, LicenseStatus } from '../core/license'
 import type { InsightResult } from '../core/insights'
+import type { ConnectResult, TelegramStatus } from '../core/telegram/hub'
 
 // The only things the screens are allowed to ask the main process for.
 const api = {
@@ -18,6 +19,15 @@ const api = {
   confirmImport: (target: { accountId: number } | { newName: string }): Promise<ImportResponse> =>
     ipcRenderer.invoke('statements:confirm', target),
   discardImport: (): Promise<boolean> => ipcRenderer.invoke('statements:discard'),
+  telegramStatus: (): Promise<TelegramStatus> => ipcRenderer.invoke('telegram:status'),
+  telegramConnect: (token: string): Promise<ConnectResult> =>
+    ipcRenderer.invoke('telegram:connect', token),
+  telegramNewCode: (): Promise<string | null> => ipcRenderer.invoke('telegram:new-code'),
+  telegramDisconnect: (): Promise<boolean> => ipcRenderer.invoke('telegram:disconnect'),
+  telegramSet: (o: { alerts?: boolean; weekly?: boolean }): Promise<TelegramStatus> =>
+    ipcRenderer.invoke('telegram:set', o),
+  telegramTest: (): Promise<'sent' | 'not_linked' | 'failed'> =>
+    ipcRenderer.invoke('telegram:test'),
   aiConsent: (): Promise<boolean> => ipcRenderer.invoke('insights:consent'),
   setAiConsent: (on: boolean): Promise<boolean> => ipcRenderer.invoke('insights:set-consent', on),
   requestInsight: (alertId: number): Promise<InsightResult> =>

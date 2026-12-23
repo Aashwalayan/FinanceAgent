@@ -9,6 +9,9 @@ import { openDb, getUserVersion } from '../core/db'
 import { seedDemoData } from '../core/seed'
 import { runDetection } from '../core/detect/run'
 import { registerIpc } from './ipc'
+import { telegramApi } from '../core/telegram/api'
+import { TelegramHub } from '../core/telegram/hub'
+import { protect, reveal } from './secrets'
 
 function createWindow(): void {
   // Create the browser window.
@@ -66,7 +69,10 @@ app.whenReady().then(() => {
     // Demo and test imports use their own database files so they never touch real data
     const dbFile = demo ? 'finance-demo.db' : importPath ? 'finance-import-test.db' : 'finance.db'
     const db = openDb(join(app.getPath('userData'), dbFile))
-    registerIpc(db)
+    const hub = new TelegramHub({ db, protect, reveal, makeApi: (token) => telegramApi(token) })
+    registerIpc(db, hub)
+    hub.start()
+    app.on('before-quit', () => hub.stop())
     console.log('DB ready, schema version:', getUserVersion(db))
 
     if (demo) {

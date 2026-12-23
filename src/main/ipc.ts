@@ -27,9 +27,10 @@ import {
 import { addLicenseKey, getLicenseStatus, importBlockedReason } from '../core/license'
 import { INSIGHTS_URL } from '../core/insightsConfig'
 import { aiConsent, requestInsight, setAiConsent, type InsightResult } from '../core/insights'
+import type { TelegramHub, TelegramStatus } from '../core/telegram/hub'
 
 // The screens ask for things by name; everything real happens here, in the main process.
-export function registerIpc(db: Db): void {
+export function registerIpc(db: Db, hub: TelegramHub): void {
   // Add a statement: choose a file, read it, and either import it or ask which account it belongs to.
   // The file path stays in the main process; screens only send the owner's choice.
   let pending: string | null = null
@@ -61,6 +62,7 @@ export function registerIpc(db: Db): void {
     try {
       const res = prepareImport(db, pick.filePaths[0])
       if (res.status === 'choose') pending = pick.filePaths[0]
+      if (res.status === 'done') void hub.notify() // new alerts go to the owner's phone
       return res
     } catch (err) {
       return failure(err)
@@ -84,6 +86,7 @@ export function registerIpc(db: Db): void {
       }
 
       pending = null
+      void hub.notify()
       return { status: 'done', result }
     } catch (err) {
       pending = null
@@ -129,11 +132,38 @@ export function registerIpc(db: Db): void {
       : Promise.resolve({ status: 'unavailable' as const })
   )
 
+  // Telegram. The bot token is encrypted before it is stored, and never sent to the screens.
+  ipcMain.handle('telegram:status', (): TelegramStatus => hub.status())
+  ipcMain.handle('telegram:connect', (_event, token: unknown) =>
+    typeof token === 'string' && token.length < 200
+      ? hub.connect(token)
+      : Promise.resolve({ status: 'invalid_token' as const })
+  )
+  ipcMain.handle('telegram:new-code', (): string | null => hub.newCode())
+  ipcMain.handle('telegram:disconnect', (): boolean => {
+    hub.disconnect()
+    return true
+  })
+  ipcMain.handle('telegram:set', (_event, o: unknown): TelegramStatus => {
+    const v = (typeof o === 'object' && o !== null ? o : {}) as {
+      alerts?: unknown
+      weekly?: unknown
+    }
+    hub.setOptions({
+      alerts: typeof v.alerts === 'boolean' ? v.alerts : undefined,
+      weekly: typeof v.weekly === 'boolean' ? v.weekly : undefined
+    })
+    return hub.status()
+  })
+  ipcMain.handle('telegram:test', () => hub.sendTest())
+
   // Settings. New alert settings are saved, then every payment is checked again with them.
   ipcMain.handle('settings:get', (): AlertSettings => getAlertSettings(db))
   ipcMain.handle('settings:save', (_event, settings: unknown) => {
     if (!saveAlertSettings(db, settings)) return { status: 'invalid' as const }
-    return { status: 'saved' as const, newAlerts: runDetection(db) }
+    const newAlerts = runDetection(db)
+    void hub.notify()
+    return { status: 'saved' as const, newAlerts }
   })
   ipcMain.handle('data:backup', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender)
